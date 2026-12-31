@@ -1,0 +1,20 @@
+.gradle/
+.kotlin/
+.idea/
+.work/
+**/build/
+local.properties
+*.blend[0-9]*
+.DS_Store
+*.iml
+
+deliverables/
+
+__pycache__/
+
+# Signing material and local environment
+*.jks
+*.keystore
+*.pem
+.env
+.env.*

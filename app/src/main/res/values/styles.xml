@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.PettyOS" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F4E7D5</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
