@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "PettyOS"
+rootProject.name = "PuppyOS"
 include(":app")

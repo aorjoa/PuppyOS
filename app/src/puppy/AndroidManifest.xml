@@ -1,0 +1,42 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <application>
+        <activity android:name=".CallTestActivity" android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:label="Incoming call test"/>
+        <activity android:name=".PuppySettings" android:label="Puppy Settings"
+            android:exported="true" android:taskAffinity="dev.puppyos.settings">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="dev.puppyos.home.CONTROLS"/>
+                <action android:name="dev.puppyos.home.SETTINGS"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.android.settings.action.EXTRA_SETTINGS"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.homepage"/>
+            <meta-data android:name="com.android.settings.icon" android:resource="@drawable/ic_paw"/>
+            <meta-data android:name="com.android.settings.icon_tintable" android:value="true"/>
+            <meta-data android:name="com.android.settings.summary" android:value="Puppy care, greetings and controls"/>
+            <meta-data android:name="com.android.settings.keyhint" android:value="puppy_settings"/>
+            <meta-data android:name="com.android.settings.order" android:value="-90"/>
+        </activity>
+        <service android:name=".ControlsTile" android:label="Puppy controls" android:directBootAware="true"
+            android:icon="@drawable/ic_paw" android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service android:name=".CareReminders" android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="true"/>
+    </application>
+</manifest>

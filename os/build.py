@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a PettyOS emulator image from the pinned ARM64 Android 16 SDK image."""
+"""Assemble a PuppyOS emulator image from the pinned ARM64 Android 16 SDK image."""
 import base64
 import hashlib
 import os
@@ -121,22 +121,22 @@ def install(apk):
     props = e2fs("debugfs", "-R", "cat /etc/build.prop")
     require("ro.product.product.model=Android SDK built for arm64" in props, "Unknown product properties")
     props = props.replace("ro.product.product.model=Android SDK built for arm64",
-                          "ro.product.product.model=PettyOS One")
-    props = props.replace("ro.product.product.brand=Android", "ro.product.product.brand=PettyOS")
-    props = props.replace("ro.product.product.manufacturer=unknown", "ro.product.product.manufacturer=PettyOS")
-    props += "\nro.config.wallpaper=/product/media/petty-wallpaper.png\nro.product.bootanim.file=bootanimation.zip\n"
+                          "ro.product.product.model=PuppyOS One")
+    props = props.replace("ro.product.product.brand=Android", "ro.product.product.brand=PuppyOS")
+    props = props.replace("ro.product.product.manufacturer=unknown", "ro.product.product.manufacturer=PuppyOS")
+    props += "\nro.config.wallpaper=/product/media/puppy-wallpaper.png\nro.product.bootanim.file=bootanimation.zip\n"
     Path("build.prop").write_text(props)
-    shutil.copyfile(apk, "PettyOS.apk")
-    shutil.copyfile(WORK / "navigation/PettyNavigation.apk", "PettyNavigation.apk")
+    shutil.copyfile(apk, "PuppyOS.apk")
+    shutil.copyfile(WORK / "navigation/PuppyNavigation.apk", "PuppyNavigation.apk")
     shutil.copyfile(ROOT / "os/lock.png", "lock.png")
-    files = {"PettyOS.apk": "/app/PettyOS/PettyOS.apk", "bootanimation.zip": "/media/bootanimation.zip",
-             "PettyNavigation.apk": "/overlay/PettyNavigation.apk",
-             "lock.png": "/media/petty-wallpaper.png", "build.prop": "/etc/build.prop"}
-    commands = ["rm /etc/build.prop", "mkdir /app/PettyOS"]
+    files = {"PuppyOS.apk": "/app/PuppyOS/PuppyOS.apk", "bootanimation.zip": "/media/bootanimation.zip",
+             "PuppyNavigation.apk": "/overlay/PuppyNavigation.apk",
+             "lock.png": "/media/puppy-wallpaper.png", "build.prop": "/etc/build.prop"}
+    commands = ["rm /etc/build.prop", "mkdir /app/PuppyOS"]
     commands += [f"write {src} {dest}" for src, dest in files.items()]
     Path("context").write_bytes(b"u:object_r:system_file:s0\0")
-    for item in ["/app/PettyOS", *files.values()]:
-        mode = "040755" if item == "/app/PettyOS" else "0100644"
+    for item in ["/app/PuppyOS", *files.values()]:
+        mode = "040755" if item == "/app/PuppyOS" else "0100644"
         commands.extend([f"set_inode_field {item} mode {mode}", f"set_inode_field {item} uid 0",
                          f"set_inode_field {item} gid 0", f"ea_set -f context {item} security.selinux"])
     Path("install.txt").write_text("\n".join(commands) + "\n")
@@ -214,10 +214,10 @@ def assemble(meta):
 
 
 def main():
-    apk = ROOT / "app/build/outputs/apk/petty/app-petty.apk"
-    require(apk.is_file(), "Run ./gradlew assemblePetty first")
+    apk = ROOT / "app/build/outputs/apk/puppy/app-puppy.apk"
+    require(apk.is_file(), "Run ./gradlew assemblePuppy first")
     require(subprocess.run([ROOT / "os/is-running.sh"]).returncode == 1,
-            "Close the PettyOS System emulator before rebuilding")
+            "Close the PuppyOS System emulator before rebuilding")
     prepare()
     with tempfile.TemporaryDirectory(dir=WORK) as stage:
         os.chdir(stage)

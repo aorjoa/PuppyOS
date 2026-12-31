@@ -17,7 +17,7 @@ if [[ -z "${E2FSPROGS:-}" && ! -x /opt/homebrew/opt/e2fsprogs/sbin/debugfs ]]; t
     fi
     export E2FSPROGS="$PWD/.work/os/tools"
 fi
-./gradlew assemblePetty
+./gradlew assemblePuppy
 # Build a resource-only Quickstep overlay with the emulator's debug identity.
 tools="$ANDROID_HOME/build-tools/36.0.0"
 nav="$PWD/.work/os/navigation"
@@ -29,5 +29,5 @@ mkdir -p "$nav"
 "$tools/zipalign" -f 4 "$nav/unsigned.apk" "$nav/aligned.apk"
 "$tools/apksigner" sign --ks "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" \
     --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
-    --out "$nav/PettyNavigation.apk" "$nav/aligned.apk"
+    --out "$nav/PuppyNavigation.apk" "$nav/aligned.apk"
 python3 os/build.py

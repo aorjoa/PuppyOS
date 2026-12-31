@@ -4,10 +4,10 @@ plugins {
 }
 
 android {
-    namespace = "dev.pettyos.home"
+    namespace = "dev.puppyos.home"
     compileSdk { version = release(36) { minorApiLevel = 1 } }
     defaultConfig {
-        applicationId = "dev.pettyos.home"
+        applicationId = "dev.puppyos.home"
         minSdk = 29
         targetSdk = 36
         versionCode = 15
@@ -18,7 +18,7 @@ android {
         buildConfig = true
     }
     buildTypes {
-        create("petty") {
+        create("puppy") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             versionNameSuffix = "-system"

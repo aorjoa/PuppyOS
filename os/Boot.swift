@@ -1,4 +1,4 @@
-// Render the PettyOS mark at boot-animation resolution using macOS Core Graphics.
+// Render the PuppyOS mark at boot-animation resolution using macOS Core Graphics.
 // Run with 'swift os/Boot.swift OUTPUT_DIRECTORY'.
 import AppKit
 import Foundation
@@ -84,7 +84,7 @@ func frame(_ intro: Bool, _ i: Int) throws {
     c.scaleBy(x: 1, y: -1)
     let attrs: [NSAttributedString.Key:Any] = [
         .font: NSFont.systemFont(ofSize:76,weight:.bold), .foregroundColor: color(cream), .kern: -2.3 ]
-    let name = "PettyOS" as NSString
+    let name = "PuppyOS" as NSString
     name.draw(at: CGPoint(x:(600-name.size(withAttributes:attrs).width)/2,y:0),withAttributes:attrs)
     c.restoreGState()
     for dot in 0..<3 {

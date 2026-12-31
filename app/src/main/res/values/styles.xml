@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.PettyOS" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.PuppyOS" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F4E7D5</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>

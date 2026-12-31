@@ -12,9 +12,9 @@
         </intent>
     </queries>
     <application android:usesCleartextTraffic="false" android:allowBackup="false" android:icon="@drawable/puppy_icon"
-        android:label="PettyOS" android:theme="@style/Theme.PettyOS">
+        android:label="PuppyOS" android:theme="@style/Theme.PuppyOS">
         <activity android:name=".PhoneActivity" android:label="Puppy phone"
-            android:exported="true" android:taskAffinity="dev.pettyos.phone" android:launchMode="singleTask">
+            android:exported="true" android:taskAffinity="dev.puppyos.phone" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.DIAL"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -31,7 +31,7 @@
         </activity>
         <activity android:name=".CallActivity" android:exported="false"
             android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true"
-            android:taskAffinity="dev.pettyos.call" android:launchMode="singleTask"/>
+            android:taskAffinity="dev.puppyos.call" android:launchMode="singleTask"/>
         <service android:name=".PuppyCalls" android:permission="android.permission.BIND_INCALL_SERVICE"
             android:exported="true">
             <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>
@@ -52,7 +52,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <intent-filter android:label="Watch in PettyOS">
+            <intent-filter android:label="Watch in PuppyOS">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>

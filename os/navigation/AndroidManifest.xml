@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.pettyos.navigation">
+    package="dev.puppyos.navigation">
     <overlay android:targetPackage="com.android.launcher3"
         android:resourcesMap="@xml/navigation"
         android:isStatic="true" android:priority="10" />
-    <application android:hasCode="false" android:label="PettyOS navigation" />
+    <application android:hasCode="false" android:label="PuppyOS navigation" />
 </manifest>
