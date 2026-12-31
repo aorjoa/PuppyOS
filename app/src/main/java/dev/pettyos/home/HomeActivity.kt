@@ -12,7 +12,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.lifecycleScope
@@ -82,7 +82,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enablePettyNavigation(overRoom = true)
         // The renderer only reads bundled assets. Never open private care data
         // or offer the app drawer before Android unlocks credential storage.
         ContextCompat.registerReceiver(this, unlockReceiver, IntentFilter(Intent.ACTION_USER_UNLOCKED).apply {
@@ -151,7 +151,14 @@ class HomeActivity : ComponentActivity() {
                             panel = Panel.None
                             scene.play(name)
                         }) { panel = Panel.None }
-                    if (panel == Panel.Apps) AppDrawer(::open, { watch(null) }) { panel = Panel.None }
+                    if (panel == Panel.Apps) {
+                        DisposableEffect(window) {
+                            val bars = WindowCompat.getInsetsController(window, window.decorView)
+                            bars.isAppearanceLightNavigationBars = true
+                            onDispose { bars.isAppearanceLightNavigationBars = false }
+                        }
+                        AppDrawer(::open, { watch(null) }) { panel = Panel.None }
+                    }
                     if (watching) key(watchSession) {
                         WatchPanel(
                             sharedVideo, invalidShare,

@@ -127,8 +127,10 @@ def install(apk):
     props += "\nro.config.wallpaper=/product/media/petty-wallpaper.png\nro.product.bootanim.file=bootanimation.zip\n"
     Path("build.prop").write_text(props)
     shutil.copyfile(apk, "PettyOS.apk")
+    shutil.copyfile(WORK / "navigation/PettyNavigation.apk", "PettyNavigation.apk")
     shutil.copyfile(ROOT / "os/lock.png", "lock.png")
     files = {"PettyOS.apk": "/app/PettyOS/PettyOS.apk", "bootanimation.zip": "/media/bootanimation.zip",
+             "PettyNavigation.apk": "/overlay/PettyNavigation.apk",
              "lock.png": "/media/petty-wallpaper.png", "build.prop": "/etc/build.prop"}
     commands = ["rm /etc/build.prop", "mkdir /app/PettyOS"]
     commands += [f"write {src} {dest}" for src, dest in files.items()]

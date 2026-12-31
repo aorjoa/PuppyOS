@@ -16,7 +16,6 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -40,7 +39,7 @@ import kotlin.math.roundToInt
 class PettySettings : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enablePettyNavigation()
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Blue, surface = Shell, onSurface = Coal)) {
                 SettingsLayout(intent.action == CONTROLS, ::finish, { open(it) },

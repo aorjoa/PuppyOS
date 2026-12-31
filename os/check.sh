@@ -16,6 +16,15 @@ expect "Boot complete" "$(device shell getprop sys.boot_completed)" 1
 expect "Android 16" "$(device shell getprop ro.build.version.sdk)" 36
 expect "Product model" "$(device shell getprop ro.product.model)" "PettyOS One"
 expect "System installation" "$(device shell pm path dev.pettyos.home)" "package:/product/app/PettyOS/PettyOS.apk"
+for key in back home recent; do
+    case "$key" in
+        back) icon=bone_back ;;
+        home) icon=paw_home ;;
+        recent) icon=heart_recents ;;
+    esac
+    resolved="$(device shell cmd overlay lookup com.android.launcher3 "com.android.launcher3:drawable/ic_sysbar_$key")"
+    expect "Navigation $key" "$resolved" "res/drawable/$icon.xml"
+done
 expect "Boot animation" "$(device shell 'test -s /product/media/bootanimation.zip && echo yes')" yes
 expect "Default wallpaper" "$(device shell getprop ro.config.wallpaper)" /product/media/petty-wallpaper.png
 expect "Petty Settings" "$(device shell cmd package resolve-activity --brief -a dev.pettyos.home.SETTINGS | tail -1)" dev.pettyos.home/.PettySettings

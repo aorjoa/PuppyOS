@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp" android:autoMirrored="true"
+    android:viewportWidth="28" android:viewportHeight="28">
+    <!-- Rounded arrow with a dog-bone end. Android rotates it to dismiss the keyboard. -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M10.6,4.9 C12.5,3 15.3,5.8 13.4,7.7 L9.2,12 H19.1 C19.6,9.7 21.2,8.9 22.9,9.1 C25.6,9.4 26.9,12.6 24.5,14 C26.9,15.4 25.6,18.6 22.9,18.9 C21.2,19.1 19.6,18.3 19.1,16 H9.2 L13.4,20.3 C15.3,22.2 12.5,25 10.6,23.1 L2.9,15.5 Q1.4,14 2.9,12.5 Z" />
+</vector>

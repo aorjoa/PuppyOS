@@ -1,0 +1,9 @@
+<overlay>
+    <item target="drawable/ic_sysbar_back" value="@drawable/bone_back" />
+    <item target="drawable/ic_sysbar_home" value="@drawable/paw_home" />
+    <item target="drawable/ic_sysbar_recent" value="@drawable/heart_recents" />
+    <item target="color/taskbar_nav_icon_dark_color" value="@color/chestnut" />
+    <item target="color/taskbar_nav_icon_dark_color_on_home" value="@color/chestnut" />
+    <item target="color/taskbar_nav_icon_light_color" value="@color/cream" />
+    <item target="color/taskbar_nav_icon_light_color_on_home" value="@color/cream" />
+</overlay>

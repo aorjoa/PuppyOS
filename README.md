@@ -3,7 +3,7 @@
 PettyOS turns your Android home screen into a 3D living room shared with a puppy. Toss the ball for her to fetch, hold her to open the care menu, or tap the coral desk phone to make a call.
 
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/puppy_start.webp" width="30%" alt="The puppy waiting on a blue rug beside her orange ball">
+  <img src="docs/images/home.png" width="30%" alt="The puppy waiting on a blue rug beside her orange ball">
   <img src="docs/images/settings.png" width="30%" alt="Petty Settings with Developer Mode selected">
   <img src="docs/images/incoming-call.png" width="30%" alt="Simulated call with a ringing desk phone and a single green and red paw slider">
 </p>
@@ -32,6 +32,8 @@ The first launch downloads the Android 16 ARM64 SDK image and builds the preview
 **Use test data only.** The preview uses local test keys and the base image’s July 2025 security patch. It has no Play Store or production update service.
 
 ### First things to try
+
+In three-button mode, tap the bone arrow for **Back**, the paw for **Home**, and the heart cards for **Recents**. The room extends behind the buttons. These icons come with the [system preview](os/README.md#three-button-navigation). The standalone launcher keeps your device’s icons.
 
 | In the system preview | What happens |
 | --- | --- |

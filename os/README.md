@@ -13,6 +13,14 @@ The built image lives at `.work/os/image/system.img` alongside the kernel, vendo
 - The [system variant](../app/src/petty/) provides a Settings entry, controls, a Quick Settings service and optional puppy reminders. The ordinary launcher build retains its own behavior and permissions. Android stores device settings. Puppy care and sound preferences stay in the app. The emulator sets rotation back to automatic on launch.
 - Care reminders start disabled. In **Settings → Your puppy**, turning them on requests Android notification permission and schedules a persisted job approximately every six hours. It posts at most one quiet alert when an awake puppy's fullness, energy or joy falls below 35%. Turn reminders off to cancel the job and clear the alert.
 
+## Three-button navigation
+
+The Android 16 emulator uses Quickstep to draw the navigation buttons. The [navigation overlay](navigation/res/xml/navigation.xml) replaces the three icons and their light and dark colors. Android keeps the original touch targets, accessibility labels and navigation actions. Switching to gesture navigation hides the three buttons.
+
+[Navigation.kt](../app/src/main/java/dev/pettyos/home/Navigation.kt) lets the room and other PettyOS screens extend behind the controls. Other apps control their own bar backgrounds. The standalone launcher uses the icon shapes provided by the device.
+
+To change an icon, edit the [vector drawables](navigation/res/drawable/), close the emulator and rebuild the system image. Run `./os/check.sh` after boot to verify all three resources.
+
 ## Phone integration
 
 First boot assigns the Phone role to PettyOS on the project emulator. [PuppyCalls](../app/src/main/java/dev/pettyos/home/PuppyCalls.kt) binds to Android Telecom as the in-call UI. Android handles the ringtone. The app does not maintain a separate call log. The two ends of a single paw slider control the current ringing call only.
