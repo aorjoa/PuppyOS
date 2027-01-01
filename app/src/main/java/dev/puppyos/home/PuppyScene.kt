@@ -1019,6 +1019,8 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         walkRippleMesh.stepAndUpload(
             dt = tick.toFloat(),
             liveTarget = ball.currentTargetWorld,
+            dog = ball.dog,
+            camera = camera,
             suppress = viewingTv || ringing || lockedSleep
         )
         val fov = 2 * Math.toDegrees(atan(tanHalfFov))

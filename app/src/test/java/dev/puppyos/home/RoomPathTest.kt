@@ -2,11 +2,29 @@ package dev.puppyos.home
 
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 import org.junit.Assert.*
 import org.junit.Test
 
 class RoomPathTest {
+    @Test fun pawPointsAlongTheWalkEvenWhenTheCameraTurns() {
+        val dog = Point(1.2, -.7, 0.0)
+        for (target in listOf(Point(-2.0, .5, .0), Point(2.0, -1.0, -.085), Point(1.2, 2.0, .0))) {
+            val direction = (target - dog).rotated(Fetch.FRONT)
+            for (yaw in listOf(Fetch.FRONT, .0, PI / 2, -PI)) {
+                for (stretch in listOf(1.0, 1.85)) {
+                    val turn = Math.toRadians(pawTurnDegrees(direction, yaw, stretch).toDouble())
+                    // Apply the same rotation, depth scale and camera yaw as the floor quad.
+                    val toes = Point(-sin(turn), cos(turn) * stretch, .0).rotated(yaw)
+                    assertEquals(.0, toes.x * direction.d - toes.d * direction.x, 1e-5)
+                    assertTrue(toes.dot(direction) > .0)
+                }
+            }
+        }
+    }
+
     @Test fun phoneEffectTracksTheReceiverAsTheCameraTurnsAndRises() {
         val shapes = File("src/main/assets/room.csv").readLines().map(Bounds::parse)
         val phone = shapes.single { it.label == "Phone" }
