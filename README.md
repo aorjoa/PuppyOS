@@ -64,7 +64,7 @@ Start camera and app drawer swipes on an empty part of the room. Swiping on the 
 
 ### Puppy care
 
-Hold the puppy to see her fullness, joy and energy. Tap **Feed**, **Play** or **Sleep** on the three gauges. The smaller buttons let you ask her to **Sit**, **Stand**, **Run** or **Bark**, or toggle puppy sounds.
+Hold the puppy to see her fullness, joy and energy. Tap **Feed**, **Play** or **Sleep** on the three gauges. **Feed** sends her to the paw-print bowl beside the red telephone cabinet. She empties the bowl in three bites. Tap the bowl or choose **Feed** again to refill it and call her over. The smaller buttons let you ask her to **Sit**, **Stand**, **Run** or **Bark**, or toggle puppy sounds.
 
 - **Petting.** Rub an ear or brush her tail. Each pat or continuous stroke adds joy once. With sound on, you’ll hear soft pants, chuffs and yips. Choose **Sit** and she’ll stay seated for petting until you select **Stand** or start another activity.
 - **Exploring.** Left alone, she wanders between spots in the room and pauses to look around. The camera follows her. Tap her to stop for a pat, tap the floor to redirect her, or choose **Run** to start exploring right away.

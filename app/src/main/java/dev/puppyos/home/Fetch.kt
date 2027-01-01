@@ -41,6 +41,13 @@ private fun forward(a: Double) = Point(sin(a),-cos(a),.0)
 private fun wrap(a: Double) = atan2(sin(a),cos(a))
 private fun smooth(t: Double) = t.coerceIn(.0,1.0).let { it*it*(3-2*it) }
 
+// Match the three dips of the muzzle in art/build_scene.py's Feed clip.
+internal fun kibbleRemaining(seconds: Double): Float {
+    var bites = 3.0
+    for (i in 0..2) bites -= smooth((seconds - .85 - .5*i) / .24)
+    return (bites / 3.0).toFloat()
+}
+
 internal enum class Stage { Ready, Chase, Grasp, Lift, Carry, Offer, Drop }
 
 internal class Fetch(boxes: List<Bounds>) {
@@ -59,6 +66,12 @@ internal class Fetch(boxes: List<Bounds>) {
             it.copy(low = it.low.copy(h = room.low.h))
         } else it
     }
+    private val bowl = furniture.singleOrNull { it.label == "Food bowl" }
+    // Feed's lowest jaw position is 1.36 units forward, facing the left wall.
+    private val bowlStand = bowl?.let { ((it.low + it.high)*.5).copy(h = .0) + Point(1.36,.0,.0) }
+    private var bowlFacing = -PI/2
+    val atBowl get() = dog == bowlStand && heading == -PI/2
+    private var mealZoom = .0
     private val groundPath = RoomPath(room,furniture)
     private val sofaPath = RoomPath(room,furniture.filterNot { it.label in
         setOf("Seat","Sofa base","Armrest","Pillow","Cushion","Sofa back") })
@@ -124,7 +137,7 @@ internal class Fetch(boxes: List<Bounds>) {
     val roamPaused get() = roaming && roamPause > .0
     /** World-space floor point of the puppy's current walk/run target, or null when not roaming. */
     val currentTargetWorld: Point?
-        get() = if (!roaming) null else destinations.firstOrNull()?.let { spot ->
+        get() = if (!roaming) null else destinations.firstOrNull()?.takeUnless { it == dog }?.let { spot ->
             spot.copy(h = surface(spot, .10) + .012).rotated(FRONT)
         }
 
@@ -143,6 +156,37 @@ internal class Fetch(boxes: List<Bounds>) {
         roamPause = .0
         recalling = false
         roaming = destinations.isNotEmpty()
+    }
+
+    fun approachBowl() {
+        if (!atBowl) positionAtBowl(-PI/2)
+    }
+
+    fun finishMeal() {
+        if (atBowl) positionAtBowl(-FRONT)
+    }
+
+    private fun positionAtBowl(facing: Double) {
+        if (flying || held) return
+        bowlFacing = facing
+        stopRoaming()
+        destinations.addLast(requireNotNull(bowlStand))
+        roamSpeed = 3.4
+        roaming = true
+    }
+
+    fun hitBowl(x: Float, y: Float, width: Int, height: Int, curl: Double): Boolean {
+        val dish = bowl ?: return false
+        if (width <= 0 || height <= 0 || held || flying) return false
+        val center = (dish.low + dish.high)*.5
+        val cam = camera(width.toDouble()/height, curl)
+        // Test the full dish height so a tap on the food also works at shallow angles.
+        val top = cam.floorPoint(x, y, width, height, dish.high.h + .10) ?: return false
+        val base = cam.floorPoint(x, y, width, height, dish.low.h) ?: return false
+        val offset = (top.rotated(-FRONT) - center).copy(h = .0)
+        val span = (base-top).rotated(-FRONT).copy(h = .0)
+        val t = (-offset.dot(span) / max(1e-6, span.dot(span))).coerceIn(.0, 1.0)
+        return (offset + span*t).length <= .75
     }
 
     /** Walk directly to any reachable floor destination in the room. */
@@ -184,6 +228,7 @@ internal class Fetch(boxes: List<Bounds>) {
     fun resetToRug() {
         if (flying || held) return
         // Match the resting ball and stripe in the lock portrait after a game.
+        mealZoom = .0
         hasPlayed = false
         position = initial
         spin = .0
@@ -233,7 +278,14 @@ internal class Fetch(boxes: List<Bounds>) {
         if (destinations.isNotEmpty()) {
             val target = destinations.first()
             val delta = target - dog
-            if (delta.length < .22) {
+            if (target == bowlStand) {
+                runTo(target, bowlFacing, dt, topSpeed = roamSpeed)
+                if ((target-dog).length < .015 && abs(wrap(heading-bowlFacing)) < .02) {
+                    dog = target
+                    heading = bowlFacing
+                    stopRoaming()
+                }
+            } else if (delta.length < .22) {
                 destinations.removeFirst()
                 roamSpeed = Random.nextDouble(2.4, 3.85)
                 roamPause = if (destinations.isNotEmpty()) Random.nextDouble(1.1, 2.4) else .0
@@ -271,6 +323,13 @@ internal class Fetch(boxes: List<Bounds>) {
         held = false
     }
 
+    fun frameBowl(active: Boolean, dt: Double) {
+        val close = if (active && bowlStand != null) smooth(1-(dog-bowlStand).length/3.6) else .0
+        val rate = if (active) 5.0 else 3.2
+        mealZoom += (close-mealZoom)*(1-exp(-dt*rate))
+        if (mealZoom < .001) mealZoom = .0
+    }
+
     // Both rendering and hit testing use this pose, including mid-lap throws.
     fun camera(ratio: Double, curl: Double): RoomCamera {
         val lens = RugCamera(ratio, curl)
@@ -296,11 +355,18 @@ internal class Fetch(boxes: List<Bounds>) {
         // (radius .902 plus the .08 near plane). Keep the normal orbit elsewhere.
         val distance = hypot(x - pendant.x, d - pendant.d)
         val dip = max(.0, height - (pendant.h - .16)) * smooth(2.0 - distance)
-        return RoomCamera(
+        val normal = RoomCamera(
             Point(x, d, height - dip),
             (target+pan).rotated(angle+FRONT).copy(h=focus),
             lens.halfHeight*(1+.04*follow+.13*wide)/lens.distance
         )
+        if (mealZoom == .0) return normal
+        // A low side view keeps both the dish and the muzzle in the portrait frame.
+        val center = (dog + Point(-.39,.0,.92)).rotated(FRONT)
+        val side = center + Point(3.02,-5.13,1.56).rotated(FRONT)
+        return RoomCamera(normal.eye + (side-normal.eye)*mealZoom,
+            normal.target + (center-normal.target)*mealZoom,
+            lens.halfHeight*(1+.04*follow+.13*wide*(1-mealZoom))/lens.distance)
     }
 
     fun hit(x: Float, y: Float, width: Int, height: Int, minimum: Float, curl: Double = .0): Boolean {

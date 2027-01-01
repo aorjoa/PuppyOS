@@ -225,6 +225,11 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
     }
 
     private val phone = furniture.single { it.label == "Phone" }
+    private val kibble: Int
+    private val kibbleMesh: Int
+    private val kibblePose = FloatArray(16)
+    private var foodLevel = 0f
+    private var frameMeal = false
     private val receiver: Int
     private val receiverPose = FloatArray(16)
     internal var ringFrame by mutableStateOf<RingFrame?>(null)
@@ -247,6 +252,39 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
                 viewer.engine.transformManager.setTransform(receiver, receiverPose)
             }
         }
+
+    val feeding get() = pending == "Feed" || animation == "Feed"
+
+    fun hitBowl(x: Float, y: Float) = ready && !ringing && !viewingTv &&
+        ball.hitBowl(x, y, width, height, curlProgress.toDouble())
+
+    private fun stepMeal(dt: Double, elapsed: Double) {
+        if (!feeding) frameMeal = false
+        val follow = frameMeal && !ringing && !ball.flying && !lockedSleep
+        if (follow) {
+            val viewAngle = .53 + .38*(1-hypot(ball.dog.x, ball.dog.d)/6).coerceIn(.0, 1.0)
+            val delta = viewAngle - (angle - Fetch.FRONT)
+            angle += atan2(sin(delta), cos(delta)) * (1 - exp(-dt*4))
+            ball.view(angle - Fetch.FRONT)
+        }
+        ball.frameBowl(follow, dt)
+        // An interrupted clip or a skipped final frame must also leave the bowl empty.
+        val level = when {
+            animation == "Feed" -> kibbleRemaining(elapsed)
+            pending == "Feed" -> 1f
+            else -> 0f
+        }
+        val next = min(level, foodLevel + dt.toFloat()*3f)
+        if (next == foodLevel) return
+        if (next == 0f || foodLevel == 0f) {
+            viewer.engine.renderableManager.setLayerMask(kibbleMesh, 0xff, if (next == 0f) 0 else 1)
+        }
+        foodLevel = next
+        if (foodLevel == 0f) return
+        kibblePose.copyInto(matrix)
+        Matrix.scaleM(matrix, 0, 1f, foodLevel, 1f)
+        viewer.engine.transformManager.setTransform(kibble, matrix)
+    }
 
     fun hitPhone(x: Float, y: Float): Boolean {
         if (!ready || height == 0) return false
@@ -324,6 +362,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
             changed && sleep -> play("Sleep")
             action == Care.Wake || (waking && action == Care.Pet) -> play("Stretch")
             action == Care.Pet && fromTouch && !ball.flying -> {
+                cancelMeal()
                 routine.interrupt()
                 if (ball.roaming) ball.stopRoaming()
                 if (animation != "Idle" && animation != "Sit") perform("Idle")
@@ -407,6 +446,9 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         val tm = engine.transformManager
         petRig = PetRig(tm) { tm.getInstance(asset.getFirstEntityByName(it)) }
         dogTransform = tm.getInstance(asset.getFirstEntityByName("Puppy"))
+        val kibbleEntity = asset.getFirstEntityByName("Kibble")
+        kibble = tm.getInstance(kibbleEntity)
+        tm.getTransform(kibble, kibblePose)
         receiver = tm.getInstance(asset.getFirstEntityByName("Receiver"))
         tm.getTransform(receiver, receiverPose)
         curtainLeft = tm.getInstance(asset.getFirstEntityByName("Curtain left"))
@@ -430,6 +472,8 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         ballTransform = tm.getInstance(asset.getFirstEntityByName("FetchBall"))
         shadowTransform = tm.getInstance(asset.getFirstEntityByName("BallShadow"))
         val rm = engine.renderableManager
+        kibbleMesh = rm.getInstance(kibbleEntity)
+        rm.setLayerMask(kibbleMesh, 0xff, 0)
         // The skinned mesh and its animated joint are both named "Tongue".
         tongueMesh = rm.getInstance(asset.renderableEntities.single { asset.getName(it) == "Tongue" })
         val handMeshes = asset.renderableEntities
@@ -444,10 +488,10 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
             "Wall switch", "Switch paddle ceiling", "Switch paddle pendant", "Switch paddle curtain",
             "Switch led ceiling", "Switch led pendant", "Switch led curtain", "Wall displays",
             "Honey oak sofa", "Sideboard 1", "Sideboard -1",
-            "Rubber trees", "Curtain rod", "Inlaid sunset", "Desk phone", "Receiver"
+            "Rubber trees", "Curtain rod", "Inlaid sunset", "Desk phone", "Receiver", "Food bowl", "Kibble"
         )
         val shadowCasters = setOf(
-            "Standing dog", "Round head", "Drop ear", "Plumed curl", "FetchBall", "Treat toy",
+            "Standing dog", "Round head", "Drop ear", "Plumed curl", "FetchBall",
             "PetHandMesh", "PetHandNails"
         )
         val unlitNoShadow = setOf(
@@ -458,7 +502,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
             "Switch led ceiling", "Switch led pendant", "Switch led curtain", "Wall displays",
             "Honey oak sofa", "Sideboard 1", "Sideboard -1", "Rubber trees",
             "Curtain rod", "Curtain left", "Curtain right",
-            "Inlaid sunset", "Desk phone", "Receiver"
+            "Inlaid sunset", "Desk phone", "Receiver", "Food bowl", "Kibble"
         )
         for (entity in asset.renderableEntities) {
             val handle = rm.getInstance(entity)
@@ -646,6 +690,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
     }
 
     fun orbit(fraction: Float) {
+        frameMeal = false
         routine.deferRun()
         angle = (angle - fraction * PI) % (2 * PI)
         ball.view(angle - Fetch.FRONT)
@@ -698,7 +743,13 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         wakeStretch = false
     }
 
+    private fun cancelMeal() {
+        if (pending == "Feed") pending = null
+        if (animation == "Feed") perform("Idle")
+    }
+
     fun front() {
+        cancelMeal()
         angle = Fetch.FRONT
         ball.view(.0)
         if (ball.held) petHand.releaseBall()
@@ -710,6 +761,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         if (!ready || width <= 0 || height <= 0 || asleep || resting || ringing) return false
         cancelLockSleep()
         if (!ball.walkToScreen(x, y, width, height, curlProgress.toDouble())) return false
+        cancelMeal()
         ball.currentTargetWorld?.let { walkRippleMesh.trigger(it) }
         routine.interrupt()
         if (animation != "Idle") perform("Idle")
@@ -719,6 +771,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
     fun pickBall(x: Float, y: Float): Boolean {
         if (!ready || !ball.hit(x, y, width, height, 32f * resources.displayMetrics.density, curlProgress.toDouble())) return false
         cancelLockSleep()
+        cancelMeal()
         ball.recall()
         ball.hold(.0, .0)
         petHand.grabBall(ball.position.rotated(Fetch.FRONT))
@@ -830,6 +883,11 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         cancelLockSleep()
         routine.interrupt()
         val name = if (request == "Stand") "Idle" else request
+        if (name != "Feed") cancelMeal()
+        if (name == "Feed") {
+            frameMeal = true
+            cancelDrag()
+        }
         val needsRug = name == "Sleep"
         if (name != "Play" && (ball.flying || (ball.roaming && name != "Run") || (needsRug && ball.dog != Point(.0, .0, .0)))) {
             if (needsRug || ball.flying) ball.recall() else ball.stopRoaming()
@@ -843,6 +901,12 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
     }
 
     private fun perform(name: String) {
+        if (name == "Feed" && !ball.atBowl) {
+            if (animation != "Idle") perform("Idle")
+            pending = name
+            if (settling == 0f) ball.approachBowl()
+            return
+        }
         if (name == "Run") {
             if (animation == "Sleep" || animation == "Sit") perform("Idle")
             ball.roam()
@@ -897,7 +961,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         ball.step(tick)
         val still = !ball.flying && !ball.roaming && !ball.held
         val elapsed = (frameTimeNanos-start)/1e9
-        if (still && pending != null) {
+        if (still && pending != null && (pending != "Feed" || settling == 0f)) {
             val request = requireNotNull(pending)
             pending = null
             perform(request)
@@ -905,6 +969,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
             perform(if (asleep) "Sleep" else "Idle")
         } else if (still && animation!="Sleep" && animation!="Idle" && animation!="Sit" &&
             elapsed >= animator.getAnimationDuration(clips.getValue(animation))) {
+            if (animation == "Feed") ball.finishMeal()
             perform(if (asleep) "Sleep" else "Idle")
         } else if (ready && interactive && still && !touch.touching && !asleep && !lockedSleep && !wakingFromLock && animation!="Sit" && hasWindowFocus()) {
             routine.next(tick, animation=="Idle")?.let { perform(it) }
@@ -983,6 +1048,7 @@ class PuppyScene(context: Context) : SurfaceView(context), Choreographer.FrameCa
         if ((ball.flying || ball.roaming) && ball.running > .001) {
             animator.applyCrossFade(runClip, (ball.stride*.5).toFloat(), (1-ball.running).toFloat())
         }
+        stepMeal(tick, (frameTimeNanos-start)/1e9)
         moveBall()
         moveDog(dt)
         stepAtmosphere(tick)

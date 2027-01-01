@@ -415,6 +415,58 @@ def lounge(root, geometry, surface, textured, paint):
         points,faces,_=groups[name]
         for p in points: p.x=-p.x
         faces[:]=[f[::-1] for f in faces]
+    # A low stoneware dish on a teal trivet beside the telephone cabinet.
+    group='Food bowl'
+    x,d,z=-6.72,4.72,-.085
+    solid(group,x,d,z+.20,1.22,1.22,.40)
+    spindle(x,d,z,[(.88,0),(.91,.012),(.90,.032),(.87,.04),(.01,.04)],teal,72)
+    spindle(x,d,z,[(.834,.041),(.818,.041)],(.38,.72,.60),72)
+    spindle(x,d,z,[(.57,.04),(.615,.055),(.616,.079),(.59,.096)],ink,64)
+    coral=(.96,.116,.067)
+    spindle(x,d,z,[(.59,.08),(.613,.093),(.61,.14),(.56,.325),(.55,.36)],coral,64)
+    spindle(x,d,z,[(.55,.35),(.56,.376),(.55,.40),(.52,.417),(.49,.412),
+                   (.468,.39),(.447,.218),(.424,.178),(.34,.162),(.001,.162)],trim,64)
+
+    def bead(center,u,v,w,color,n=10):
+        # A small ellipsoid in the local tangent frame.
+        vs,fs=[],[]
+        for j in range(7):
+            b=pi*(j/6-.5)
+            for i in range(n):
+                a=tau*i/n
+                vs.append(center+(u*cos(a)+v*sin(a))*cos(b)+w*sin(b))
+                k=len(vs)-1
+                step=1 if i<n-1 else 1-n
+                if j: fs.append((k-n,k-n+step,k+step,k))
+        part(vs,fs,color)
+
+    # Raised cream paw prints, alternating with small golden dots.
+    for i in range(12):
+        a=tau*i/12
+        out=Vector((cos(a),sin(a),0))
+        across=Vector((-sin(a),cos(a),0))
+        up=Vector((0,0,1))-.26*out
+        center=Vector((x,d,z+.22))+.588*out
+        if i%2:
+            bead(center,across*.029,up*.029,out*.013,wheat)
+            continue
+        bead(center-up*.032,across*.079,up*.056,out*.022,trim,16)
+        for toe in (-3,-1,1,3):
+            pos=center+across*(toe*.032)+up*(.078 if abs(toe)==1 else .035)
+            bead(pos,across*.026,up*.033,out*.017,trim)
+
+    # Separate local origin lets the food settle into the dish with each bite.
+    group='Kibble'
+    anchored[group]=Vector((x,d,z+.165))
+    food=random.Random(7)
+    for i in range(65):
+        r=.409*sqrt(i/65)
+        a=i*2.4
+        p=Vector((x+r*cos(a),d+r*sin(a),z+.438-.61*r*r+food.uniform(-.017,.017)))
+        bead(p,Vector((.069,0,0)),Vector((0,.063,0)),Vector((0,0,.058)),
+             food.choice([(.43,.135,.038),(.29,.075,.022),(.64,.272,.064)]),7)
+    spindle(x,d,z,[(.425,.18),(.428,.326),(.32,.38),(.001,.411)],walnut)
+
     assets=root.parent/'app/src/main/assets'
     (assets/'room.csv').write_text(''.join(','.join([name]+[f'{v:.4f}' for v in values])+'\n' for name,*values in shapes))
 
@@ -549,6 +601,9 @@ def floor_map(geometry,textured,shapes):
     footprints=[(-.52,7.36,.93,.18),(-6.08,7.36,.93,.18)]
     uprights=[]
     for label,x0,d0,_,x1,d1,_ in shapes:
+        if label=='Food bowl':
+            radius=np.hypot(x-(x0+x1)/2,y-(d0+d1)/2)
+            shade*=1-.62*np.exp(-np.maximum(radius-.85,0)**2*48)
         if label=='Upright':
             uprights.extend([x0,x1])
             shelf_depth=(d0,d1)

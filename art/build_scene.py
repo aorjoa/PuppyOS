@@ -131,7 +131,6 @@ def woven_rug():
 # Keep the head front-facing at rest for symmetrical grooming, then use
 # pose animation to turn it toward the three-quarter portrait camera.
 bones = {
-    'Treat':((0,-1.15,.88),None),
     'Hips':((0,.47,.63),None),
     'Chest':((0,-.1,.62),'Hips'),
     'Head':((0,-.56,1.23),'Chest'),
@@ -620,21 +619,6 @@ def button_nose():
 
 button_nose()
 
-def prop(name,scale,mat):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=20,location=bones[name][0])
-    item=bpy.context.object
-    item.name=name+' toy'
-    item.scale=scale
-    bpy.ops.object.transform_apply(location=True,scale=True,rotation=True)
-    item.data.materials.append(mat)
-    for f in item.data.polygons: f.use_smooth=True
-    item.vertex_groups.new(name=name).add(list(range(len(item.data.vertices))),1,'REPLACE')
-    item.modifiers.new('Animation','ARMATURE').object=rig
-    item.parent=rig
-    return item
-
-prop('Treat',(.117,.064,.06),surface('Oat biscuit',(.55,.212,.052)))
-
 # When the eyes close, the upper lids cover the corneal highlights.
 
 for side in (-1,1):
@@ -853,8 +837,6 @@ def curl_pose(bone,p,t=1):
         bone.scale.z=1-.535*fold
     elif name=='Tongue':
         bone.scale=(1-.99*fold,)*3
-    elif name=='Treat':
-        bone.scale=(.001,)*3
     # Compress the soft rump as weight transfers to the rug. Compensate
     # direct children so that the spine and feet retain their contact points.
     if name in ('Chest','Tail') or name.startswith('Upper'):
@@ -938,8 +920,6 @@ def motion(name,seconds):
         pant=.5+.5*m.sin(m.tau*p*round(seconds*1.5))
         fold=0
         bark=0
-        treat=.001
-        cookie_pos=Vector()
         if name=='SitDown':
             breath=wave=wag=0
             pant=.5
@@ -965,14 +945,16 @@ def motion(name,seconds):
             wag=.56*m.sin(p*m.tau*6)
             eyes=1-.85*ease
         elif name=='Feed':
-            lift=-.11*ease
-            yaw+=.805*ease
-            dip=smooth(.05,.32,p)*smooth(.91,.65,p)
-            pitch-=dip*(.39+.064*m.cos(m.tau*p*10))
-            cookie_pos=Vector((-.22*(1-dip),-.11*dip,-.72+.84*dip))
-            treat=max(.001,smooth(.0,.16,p)*smooth(.52,.36,p))
-            wag=.31*m.sin(p*m.tau*6)
-            eyes=1-.78*dip
+            # Reach over the lip, take three bites, then raise the muzzle.
+            dip=smooth(.03,.24,p)*smooth(.94,.74,p)
+            bite=.5+.5*m.cos(m.tau*(p-.29)*6)
+            # Follow the falling food level, keeping the paws planted.
+            lift=-(.218+.077*bite+.126*smooth(.29,.63,p))*dip
+            yaw=yaw*(1-dip)+.062*wave*dip
+            tilt*=1-dip
+            pitch-=(.93+.087*bite)*dip
+            wag=.38*m.sin(p*m.tau*6)
+            eyes=1-(.48+.39*bite)*dip
         elif name=='Play':
             alert=smooth(.0,.09,p)*smooth(.85,.54,p)
             yaw+=.58*alert
@@ -1049,19 +1031,20 @@ def motion(name,seconds):
             elif bone.name=='Head':
                 bone.rotation_euler=(-pitch,tilt,yaw)
                 bone.location.z=lift
+                if name=='Feed': bone.location.y=-.263*dip
                 if name=='Sniff': bone.location.y=-.153*lower
                 if name=='Bark': bone.location.y=-.069*bark
             elif bone.name=='Tail':
                 bone.rotation_euler=(wag*.16,-wag*.86,wag*.47)
             elif bone.name=='Jaw':
-                closed = dip if name=='Feed' else 0
+                closed = dip*(.66+.34*bite) if name=='Feed' else 0
                 bone.location.z=.062*closed+.011*pant
                 bone.scale.z=1-.67*closed
                 if name=='Bark':
                     bone.location.z=.062-.141*bark
                     bone.scale.z=.46+.79*bark
             elif bone.name=='Tongue':
-                bone.scale=(1,1+.106*pant,1) if name not in ('Bark','Sniff') else (.01,)*3
+                bone.scale=(1,1+.106*pant,1) if name not in ('Bark','Sniff','Feed') else (.01,)*3
             elif bone.name.startswith('Ear'):
                 bone.rotation_euler=(tilt*.2+.022*breath,wag*.091,-.056*wave)
                 if name=='Shake':
@@ -1072,9 +1055,6 @@ def motion(name,seconds):
                 bone.scale=(1+breath*.012,1+breath*.013,1+breath*.011)
                 bone.location.z=.011*breath+lift*.27
                 if name=='Bow': bone.location.z=-.35*fold
-            elif bone.name=='Treat':
-                bone.scale=(treat,)*3
-                bone.location=cookie_pos
             if name=='Sleep':
                 curl_pose(bone,p)
             elif name=='Settle':

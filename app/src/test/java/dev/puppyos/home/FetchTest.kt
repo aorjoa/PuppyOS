@@ -11,6 +11,56 @@ class FetchTest {
     private val bounds = shapes.first()
     private val ball = Fetch(shapes)
 
+    @Test fun thirdBiteEmptiesTheBowlUntilTheNextMeal() {
+        assertEquals(1f, kibbleRemaining(.8), 0f)
+        assertEquals(2f/3, kibbleRemaining(1.1), .001f)
+        assertEquals(1f/3, kibbleRemaining(1.6), .001f)
+        assertTrue(kibbleRemaining(2.0) > 0f)
+        assertEquals(0f, kibbleRemaining(2.1), 0f)
+        assertEquals(0f, kibbleRemaining(3.0), 0f)
+        assertEquals(1f, kibbleRemaining(.0), 0f)
+    }
+
+    @Test fun feedingStopsWithTheMuzzleOverTheDishFromDifferentPartsOfTheRoom() {
+        val bowl = shapes.single { it.label == "Food bowl" }
+        val center = (bowl.low + bowl.high)*.5
+        for (start in listOf(null, Point(-6.5,6.6,.0), Point(4.0,-3.0,.0), Point(-4.0,-5.0,.0))) {
+            if (start != null) {
+                assertTrue(ball.walkTo(start))
+                repeat(300) { ball.step(.04) }
+                assertFalse(ball.roaming)
+            }
+            ball.approachBowl()
+            repeat(250) {
+                ball.step(.04)
+                ball.frameBowl(true, .04)
+            }
+            assertFalse("Stuck at ${ball.dog} approaching from $start", ball.roaming)
+            assertTrue(ball.atBowl)
+            val jaw = ball.dog + Point(.0, -1.36, .0).rotated(ball.heading)
+            assertEquals(center.x, jaw.x, 1e-5)
+            assertEquals(center.d, jaw.d, 1e-5)
+            val camera = ball.camera(.45, .0)
+            val dish = camera.relative(center)
+            val scale = 1000 / (camera.tanHalfFov * dish.d)
+            val x = (450 + dish.x*scale).toFloat()
+            val y = (1000 - dish.h*scale).toFloat()
+            assertTrue(x in 0f..900f && y in 0f..2000f)
+            assertTrue(ball.hitBowl(x, y, 900, 2000, .0))
+            assertFalse(ball.hitBowl(450f, 220f, 900, 2000, .0))
+            ball.approachBowl()
+            assertFalse(ball.roaming)
+            ball.finishMeal()
+            repeat(30) { ball.step(.04) }
+            assertFalse(ball.roaming)
+            assertEquals(-Fetch.FRONT, ball.heading, .001)
+            ball.recall()
+            repeat(250) { ball.step(.04) }
+            assertFalse(ball.roaming)
+            assertEquals(Point(.0,.0,.0), ball.dog)
+        }
+    }
+
     @Test fun orbitStaysBelowTheReadingLampAsThePuppyCurlsUp() {
         // Fixture dimensions in art/room.py, before the room's FRONT rotation.
         for (degrees in -180 until 180) {

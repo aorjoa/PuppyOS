@@ -576,6 +576,7 @@ class HomeActivity : ComponentActivity() {
 
     private fun care(action: Care) {
         if (panel != Panel.Watch) panel = Panel.None
+        if (action == Care.Feed && scene.feeding) return
         lifecycleScope.launch { update(action) }
     }
 
@@ -664,6 +665,7 @@ class HomeActivity : ComponentActivity() {
                         panel = Panel.Gadgets
                     }
                     else if (liveTv == LiveTv.Room && scene.hitTv(it.x, it.y)) liveTv = LiveTv.Focused
+                    else if (scene.hitBowl(it.x, it.y)) care(Care.Feed)
                     else scene.walkTo(it.x, it.y)
                 })
             }
