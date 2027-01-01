@@ -19,7 +19,8 @@ Both paths leave the SDK image intact. The builder installs the ARM64 APK at `/p
 
 ## What the system adds
 
-- [Boot.swift](Boot.swift) draws the boot animation. The [SystemUI overlay](lockscreen/res/xml/lockscreen.xml) adjusts the lock screen clock over [the sleeping portrait](lock.png). Android manages unlocking, PIN prompts and notifications.
+- [Boot.swift](Boot.swift) uses [BootPuppy.metal](BootPuppy.metal) on the Mac to animate the [Settings portrait](../app/src/main/res/drawable-nodpi/settings_puppy.png). Android plays the rendered PNG frames. Run `swift os/Boot.swift .work/boot-preview` from the repository root to preview the wake and idle sequences before rebuilding.
+- The [SystemUI overlay](lockscreen/res/xml/lockscreen.xml) adjusts the lock screen clock over [the sleeping portrait](lock.png). Android manages unlocking, PIN prompts and notifications.
 - [first-boot.sh](first-boot.sh) verifies the emulator identity, assigns the Home and Phone roles, sets up the TV’s companion association and configures swipe unlock, a 24-hour clock and the Puppy controls tile. It attempts to grant YouTube notification permission if installed. The script records completion in the virtual device directory, so rebuilding the image alone does not rerun setup.
 - The [system variant](../app/src/puppy/) includes Puppy Settings, Control center, the Quick Settings tile and optional care reminders. The emulator resets auto-rotate at startup. The wall clock format and weather city have separate [wall display settings](../README.md#lights-curtains-and-wall-displays).
 - The [living room TV](../README.md#on-the-living-room-tv) can show a supported Android YouTube app using a virtual display. Without a supported app or the system streaming permission, the launcher uses Android System WebView. The standalone APK uses the web player and requests no privileged TV permissions.
