@@ -2,6 +2,7 @@ package dev.puppyos.home
 
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.hypot
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -9,6 +10,23 @@ class FetchTest {
     private val shapes = File("src/main/assets/room.csv").readLines().map(Bounds::parse)
     private val bounds = shapes.first()
     private val ball = Fetch(shapes)
+
+    @Test fun orbitStaysBelowTheReadingLampAsThePuppyCurlsUp() {
+        // Fixture dimensions in art/room.py, before the room's FRONT rotation.
+        for (degrees in -180 until 180) {
+            ball.view(Math.toRadians(degrees.toDouble()))
+            for (curl in listOf(.0, .5, .95, 1.0)) {
+                val eye = ball.camera(.45, curl).eye.rotated(-Fetch.FRONT)
+                val distance = hypot(eye.x + 1.57, eye.d - 6.22)
+                if (distance <= .902 + .08) {
+                    assertTrue("Camera intersects pendant at $degrees°, curl=$curl", eye.h < 5.04 - .08)
+                }
+                if (distance >= 2.0 || curl == .0) {
+                    assertEquals(RugCamera(.45, curl).eye, eye.h, 1e-6)
+                }
+            }
+        }
+    }
 
     @Test fun pickupIsScreenRelativeAcrossOrbits() {
         for (angle in listOf(.0, PI/2, -PI, 1.54)) {

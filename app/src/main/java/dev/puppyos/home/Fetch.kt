@@ -47,6 +47,8 @@ internal class Fetch(boxes: List<Bounds>) {
     companion object {
         const val R = .202
         const val FRONT = -1.03
+        // Lowest point of the reading pendant in art/room.py, in world space.
+        val pendant = Point(-1.57, 6.22, 5.04).rotated(FRONT)
         private const val REACH = 1.22
     }
 
@@ -288,8 +290,14 @@ internal class Fetch(boxes: List<Bounds>) {
         val height = lens.eye + (1.24+2.33*near)*follow +
             (1.64+2.42*smooth(-runner.d/4.5))*wide
         val focus = lens.focus + follow*(1.37-lens.focus+dogFloor) + wide*(1.80-lens.focus)
+        val x = worldEye.x.coerceIn(-6.1,6.1)
+        val d = worldEye.d.coerceIn(-6.1,6.1)
+        // Ease the raised camera under the lamp before it enters the shade
+        // (radius .902 plus the .08 near plane). Keep the normal orbit elsewhere.
+        val distance = hypot(x - pendant.x, d - pendant.d)
+        val dip = max(.0, height - (pendant.h - .16)) * smooth(2.0 - distance)
         return RoomCamera(
-            Point(worldEye.x.coerceIn(-6.1,6.1),worldEye.d.coerceIn(-6.1,6.1),height),
+            Point(x, d, height - dip),
             (target+pan).rotated(angle+FRONT).copy(h=focus),
             lens.halfHeight*(1+.04*follow+.13*wide)/lens.distance
         )
