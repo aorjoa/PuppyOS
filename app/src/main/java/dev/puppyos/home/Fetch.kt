@@ -1,6 +1,7 @@
 package dev.puppyos.home
 
 import kotlin.math.*
+import kotlin.random.Random
 
 // Blender room coordinates in scene units. The portrait camera faces +d.
 internal data class Point(val x: Double, val d: Double, val h: Double) {
@@ -15,8 +16,9 @@ internal data class Point(val x: Double, val d: Double, val h: Double) {
 // the view rises over the curl or settles back to its standing height.
 internal class RugCamera(ratio: Double, curl: Double) {
     private val half = max(2.53, 1.81 / ratio)
+    // The sleeping portrait looks down along the front of the rug.
     val eye = 2.75 + 2.4*curl
-    val focus = .97 + .31*(half-1.1) - .42*curl
+    val focus = .97 + .31*(half-1.1) - .365*curl
     val halfHeight = half * (1-.28*curl)
     val distance = 5.85
 }
@@ -99,6 +101,8 @@ internal class Fetch(boxes: List<Bounds>) {
     var held = false
         private set
     val flying get() = stage != Stage.Ready
+    val launching get() = flying && age < .0
+    val throwVelocity get() = speed
     val carrying get() = stage == Stage.Lift || stage == Stage.Carry || stage == Stage.Offer
     val gripping get() = stage == Stage.Grasp || carrying || (stage == Stage.Drop && dip > 0)
     val track get() = if (stage == Stage.Drop) 1-smooth(timer/.76) else if (flying) smooth(age/.98) else .0
@@ -109,48 +113,150 @@ internal class Fetch(boxes: List<Bounds>) {
     val mouthHeight get() = (1.322 + running*.047*cos(stride*4*PI))*(1-dip) + dip*pickupHeight
     val mouth get() = dog + forward(heading)*mouthReach + up*(dogFloor+mouthHeight)
 
-    private var route = emptyList<Point>()
-    private var waypoint = 0
+    private val destinations = ArrayDeque<Point>()
+    private var roamSpeed = 3.2
+    private var roamPause = .0
+    private var recalling = false
     var roaming = false
         private set
+    val roamPaused get() = roaming && roamPause > .0
+    /** World-space floor point of the puppy's current walk/run target, or null when not roaming. */
+    val currentTargetWorld: Point?
+        get() = if (!roaming) null else destinations.firstOrNull()?.let { spot ->
+            spot.copy(h = surface(spot, .10) + .012).rotated(FRONT)
+        }
 
-    fun roam(direction: Double, size: Double) {
+    /** Wander freely to 2–3 random reachable spots anywhere in the room (no fixed circuit). */
+    fun roam(random: Random = Random.Default) {
         if (flying || held || roaming) return
-        // Both the departure and home stretch cross the same side of the rug.
-        // Take the other side when the ball is resting in that lane.
-        val blocked = position.x * direction > 0 && abs(position.d) < 1.18
-        route = roomLap(if (blocked) -direction else direction, size)
-        waypoint = 0
-        roaming = true
+        destinations.clear()
+        var from = dog
+        val stops = random.nextInt(2, 4)
+        repeat(stops) {
+            val next = groundPath.randomSpot(from, position, random)
+            destinations.addLast(next)
+            from = next
+        }
+        roamSpeed = random.nextDouble(2.5, 3.85)
+        roamPause = .0
+        recalling = false
+        roaming = destinations.isNotEmpty()
     }
 
+    /** Walk directly to any reachable floor destination in the room. */
+    fun walkTo(target: Point, speed: Double = 3.2): Boolean {
+        if (flying || held) return false
+        val raw = groundPath.nearestWalkable(target) ?: return false
+        val spot = groundPath.resolve(raw, roamingOnly = true, avoidBall = position, ballRadius = R)
+        if ((spot - dog).length < .25) return false
+        destinations.clear()
+        destinations.addLast(spot)
+        roamSpeed = speed.coerceIn(1.8, 4.1)
+        roamPause = .0
+        recalling = false
+        roaming = true
+        return true
+    }
+
+    /** Raycast a screen tap onto the room floor and send the puppy over there. */
+    fun walkToScreen(x: Float, y: Float, width: Int, height: Int, curl: Double = .0): Boolean {
+        if (flying || held || width <= 0 || height <= 0) return false
+        val cam = camera(width.toDouble() / height, curl)
+        val floor = cam.floorPoint(x, y, width, height, room.low.h) ?: return false
+        val local = floor.rotated(-FRONT)
+        if (local.x !in room.low.x..room.high.x || local.d !in room.low.d..room.high.d) return false
+        return walkTo(local)
+    }
+
+    /** Stop right where she is (e.g. when the user reaches out to pet her mid-wander). */
+    fun stopRoaming() {
+        destinations.clear()
+        roamPause = .0
+        recalling = false
+        roaming = false
+        pace = .0
+        running = .0
+    }
+
+    /** Place the puppy cleanly back on the rug while the screen is off/locked. */
+    fun resetToRug() {
+        if (flying || held) return
+        // Match the resting ball and stripe in the lock portrait after a game.
+        hasPlayed = false
+        position = initial
+        spin = .0
+        destinations.clear()
+        roamPause = .0
+        recalling = false
+        roaming = false
+        dog = origin
+        heading = -FRONT
+        pace = .0
+        running = .0
+        perch = .0
+        path = groundPath
+    }
+
+    /** Trots back to her rug (e.g. before curling up to sleep or resetting Home). */
     fun recall() {
-        waypoint = route.size
+        destinations.clear()
+        roamPause = .0
+        if (dog.length < .02 && abs(wrap(heading + FRONT)) < .03) {
+            heading = -FRONT
+            dog = origin
+            pace = .0
+            running = .0
+            roaming = false
+            recalling = false
+            return
+        }
+        recalling = true
+        roaming = true
     }
 
     private fun lap(dt: Double) {
         val before = dog
         val previous = heading
-        // Steer towards a point just ahead of the paws to round each bend
-        // without braking at every sample. The same navigation grid handles recalls.
-        while (waypoint < route.size && (route[waypoint]-dog).length < .86) waypoint++
-        if (waypoint < route.size) {
-            val target = route[waypoint]
-            val facing = (target-dog).angle
-            val ahead = route[min(waypoint+4,route.lastIndex)] - target
-            val bend = abs(wrap(ahead.angle-facing))
-            runTo(target,facing,dt,topSpeed = 4.36 - min(1.05,bend*1.55))
-        } else {
-            val home = origin-dog
-            runTo(origin,if (home.length>.12) home.angle else -FRONT,dt)
-            if (home.length<.015 && abs(wrap(heading+FRONT))<.02) {
+        if (roamPause > .0) {
+            roamPause = max(.0, roamPause - dt)
+            pace = max(.0, pace - 18 * dt)
+            advanceGait(before, previous, dt)
+            if (roamPause == .0 && destinations.isEmpty() && !recalling) {
+                roaming = false
+                pace = .0
+                running = .0
+            }
+            return
+        }
+        if (destinations.isNotEmpty()) {
+            val target = destinations.first()
+            val delta = target - dog
+            if (delta.length < .22) {
+                destinations.removeFirst()
+                roamSpeed = Random.nextDouble(2.4, 3.85)
+                roamPause = if (destinations.isNotEmpty()) Random.nextDouble(1.1, 2.4) else .0
+                if (destinations.isEmpty() && !recalling) {
+                    roaming = false
+                    pace = .0
+                }
+            } else {
+                runTo(target, delta.angle, dt, topSpeed = roamSpeed)
+            }
+        } else if (recalling) {
+            val home = origin - dog
+            runTo(origin, if (home.length > .12) home.angle else -FRONT, dt)
+            if (home.length < .015 && abs(wrap(heading + FRONT)) < .02) {
                 heading = -FRONT
                 dog = origin
                 pace = .0
+                running = .0
+                recalling = false
                 roaming = false
             }
+        } else {
+            roaming = false
         }
-        advanceGait(before,previous,dt)
+        advanceGait(before, previous, dt)
     }
 
     fun view(a: Double) {
@@ -172,10 +278,9 @@ internal class Fetch(boxes: List<Bounds>) {
         val target = Point(subject.x,subject.d.coerceAtLeast(-4.4),.0)*follow
         val eye = Point(subject.x*.48*follow, -lens.distance+max(.0,subject.d)*.56*follow,.0)
 
-        // Rise as the puppy leaves the rug. Move sideways with it so the
-        // near side of the circuit stays in frame without spinning the camera.
+        // Follow the puppy smoothly wherever she wanders or pauses in the room.
         val runner = dog.rotated(-angle)
-        val lap = if (roaming || stage == Stage.Chase) 1-follow else .0
+        val lap = if (roaming || stage == Stage.Chase || dog.length > .02) 1-follow else .0
         val wide = smooth(runner.length/3.6)*lap
         val pan = Point(runner.x*.94,runner.d*.86,.0)*lap
         val offset = Point(pan.x, max(.0,pan.d)*.84,.0)
@@ -252,15 +357,17 @@ internal class Fetch(boxes: List<Bounds>) {
     // Plant alternating diagonal paws. Advance the animation by actual travel,
     // including the steps taken while turning in place.
     private fun runTo(target: Point, facing: Double, dt: Double, topSpeed: Double = 4.18) {
-        val next = path.toward(dog,target)
-        val delta = (next-dog).copy(h=.0)
-        val error = turn(if (next!=target || delta.length>1.54) delta.angle else facing,dt)
-        val desired = min(topSpeed,delta.length*6.8)*max(.0,cos(error))
-        pace += (desired-pace).coerceIn(-18*dt,12*dt)
+        val isRoaming = !flying && !held
+        val avoidBall = if (isRoaming && !(recalling && position.length < .85)) position else null
+        val next = path.toward(dog, target, roamingOnly = isRoaming, avoidBall = avoidBall, ballRadius = R)
+        val delta = (next - dog).copy(h = .0)
+        val error = turn(if (next != target || delta.length > 1.54) delta.angle else facing, dt)
+        val desired = min(topSpeed, delta.length * 6.8) * max(.0, cos(error))
+        pace += (desired - pace).coerceIn(-18 * dt, 12 * dt)
         if (delta.length > .0001) {
-            dog += delta*(min(delta.length,pace*dt)/delta.length)
-            dog = Point(dog.x.coerceIn(room.low.x+.5,room.high.x-.5),
-                dog.d.coerceIn(room.low.d+.5,room.high.d-.5),.0)
+            val candidate = dog + delta * (min(delta.length, pace * dt) / delta.length)
+            // Keep the puppy strictly outside solid furniture, walls, and the resting ball when roaming.
+            dog = path.resolve(candidate, roamingOnly = isRoaming, avoidBall = avoidBall, ballRadius = R)
         }
     }
 
@@ -431,27 +538,55 @@ internal class Fetch(boxes: List<Bounds>) {
     }
 }
 
+internal data class PhoneProjection(val x: Float, val y: Float, val width: Float, val height: Float)
+
 // Camera vectors use the same horizontal plane and vertical axis as room.csv.
 internal data class RoomCamera(val eye: Point, val target: Point, val tanHalfFov: Double) {
-    // Project the handset through the same orbit and chase camera used for drawing.
-    fun hitsPhone(phone: Bounds, x: Float, y: Float, width: Int, height: Int, padding: Float): Boolean {
-        if (width <= 0 || height <= 0) return false
+    // The touch target and ringing artwork follow the same orbit and chase camera.
+    fun projectPhone(phone: Bounds, width: Int, height: Int): PhoneProjection? {
+        if (width <= 0 || height <= 0 || eye.rotated(-Fetch.FRONT).x <= phone.high.x) return null
         val center = (phone.low + phone.high) * .5
-        if (eye.rotated(-Fetch.FRONT).x <= phone.high.x) return false
         val p = relative(center)
-        if (p.d <= .08) return false
+        if (p.d <= .08) return null
         val scale = height / (2 * tanHalfFov * p.d)
-        val cx = width * .5 + p.x * scale
-        val cy = height * .5 - p.h * scale
-        return abs(x - cx) <= max(padding.toDouble(), (phone.high.d - phone.low.d)*.55*scale) &&
-            abs(y - cy) <= max(padding.toDouble(), (phone.high.h - phone.low.h)*.58*scale)
+        return PhoneProjection((width * .5 + p.x * scale).toFloat(), (height * .5 - p.h * scale).toFloat(),
+            ((phone.high.d - phone.low.d) * scale).toFloat(), ((phone.high.h - phone.low.h) * scale).toFloat())
     }
 
-    fun relative(point: Point): Point {
+    fun hitsPhone(phone: Bounds, x: Float, y: Float, width: Int, height: Int, padding: Float): Boolean {
+        val p = projectPhone(phone, width, height) ?: return false
+        return abs(x - p.x) <= max(padding, p.width * .55f) &&
+            abs(y - p.y) <= max(padding, p.height * .58f)
+    }
+
+    fun relative(point: Point) = relativeWorld(point.rotated(Fetch.FRONT))
+
+    fun relativeWorld(world: Point): Point {
         val sight = target-eye
         val yaw = atan2(-sight.x,sight.d)
         val tilt = atan2(-sight.h,sight.length)
-        val p = (point.rotated(Fetch.FRONT)-eye).rotated(-yaw)
+        val p = (world-eye).rotated(-yaw)
         return Point(p.x, p.d*cos(tilt)-p.h*sin(tilt), p.h*cos(tilt)+p.d*sin(tilt))
+    }
+
+    fun toWorld(cam: Point): Point {
+        val sight = target-eye
+        val yaw = atan2(-sight.x,sight.d)
+        val tilt = atan2(-sight.h,sight.length)
+        val d = cam.d*cos(tilt) + cam.h*sin(tilt)
+        val h = cam.h*cos(tilt) - cam.d*sin(tilt)
+        return Point(cam.x, d, h).rotated(yaw) + eye
+    }
+
+    /** Intersect a screen tap ray with a horizontal floor plane in world coordinates. */
+    fun floorPoint(x: Float, y: Float, width: Int, height: Int, floorHeight: Double): Point? {
+        if (width <= 0 || height <= 0) return null
+        val focal = height / (2.0 * tanHalfFov)
+        val rayEnd = toWorld(Point((x - width * .5) / focal, 1.0, -(y - height * .5) / focal))
+        val dir = rayEnd - eye
+        if (dir.h >= -1e-4) return null
+        val t = (floorHeight - eye.h) / dir.h
+        if (t <= .0 || t > 30.0) return null
+        return eye + dir * t
     }
 }

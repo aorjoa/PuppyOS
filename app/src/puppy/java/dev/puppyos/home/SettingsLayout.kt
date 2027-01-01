@@ -32,13 +32,20 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 internal fun SettingsLayout(
     startInControls: Boolean,
+    initialCategory: Category? = null,
     exit: () -> Unit,
     open: (String) -> Unit,
     controls: @Composable (Boolean, () -> Unit) -> Unit,
-    puppy: @Composable () -> Unit
+    puppy: @Composable () -> Unit,
+    wallDisplays: @Composable () -> Unit
 ) {
-    var category by rememberSaveable { mutableStateOf(if (startInControls) Category.Controls else Category.Network) }
-    var showDetail by rememberSaveable { mutableStateOf(startInControls) }
+    val startCategory = when {
+        startInControls -> Category.Controls
+        initialCategory != null -> initialCategory
+        else -> Category.Network
+    }
+    var category by rememberSaveable { mutableStateOf(startCategory) }
+    var showDetail by rememberSaveable { mutableStateOf(startInControls || initialCategory != null) }
     var directControls by rememberSaveable { mutableStateOf(startInControls) }
     var query by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf(DeviceStatus()) }
@@ -142,6 +149,7 @@ internal fun SettingsLayout(
                                 verticalArrangement = Arrangement.spacedBy(13.dp)) {
                                 when (category) {
                                     Category.Puppy -> puppy()
+                                    Category.WallDisplays -> wallDisplays()
                                     Category.Developer -> DeveloperPreferences()
                                     Category.Controls -> controls(wide) {
                                         directControls = false

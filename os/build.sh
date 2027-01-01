@@ -17,6 +17,15 @@ if [[ -z "${E2FSPROGS:-}" && ! -x /opt/homebrew/opt/e2fsprogs/sbin/debugfs ]]; t
     fi
     export E2FSPROGS="$PWD/.work/os/tools"
 fi
+if [[ -z "${EROFS_TOOLS:-}" && ! -x .work/os/erofs/bin/mkfs.erofs ]]; then
+    export HOMEBREW_NO_AUTO_UPDATE=1
+    mkdir -p .work/os/erofs
+    brew fetch erofs-utils lz4 xz
+    for pkg in erofs-utils lz4 xz; do
+        tar -xzf "$(brew --cache "$pkg")" -C .work/os/erofs --strip-components=2
+    done
+fi
+export EROFS_TOOLS="${EROFS_TOOLS:-$PWD/.work/os/erofs}"
 ./gradlew assemblePuppy
 # Build a resource-only Quickstep overlay with the emulator's debug identity.
 tools="$ANDROID_HOME/build-tools/36.0.0"
@@ -30,4 +39,15 @@ mkdir -p "$nav"
 "$tools/apksigner" sign --ks "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" \
     --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
     --out "$nav/PuppyNavigation.apk" "$nav/aligned.apk"
+# Build a resource-only SystemUI overlay that centers the lock screen clock.
+lock="$PWD/.work/os/lockscreen"
+mkdir -p "$lock"
+"$tools/aapt2" compile --dir os/lockscreen/res -o "$lock/res.zip"
+"$tools/aapt2" link -I "$ANDROID_HOME/platforms/android-36.1/android.jar" \
+    --manifest os/lockscreen/AndroidManifest.xml --min-sdk-version 36 --target-sdk-version 36 \
+    --no-resource-deduping --no-resource-removal -o "$lock/unsigned.apk" "$lock/res.zip"
+"$tools/zipalign" -f 4 "$lock/unsigned.apk" "$lock/aligned.apk"
+"$tools/apksigner" sign --ks "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" \
+    --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+    --out "$lock/PuppyLockscreen.apk" "$lock/aligned.apk"
 python3 os/build.py

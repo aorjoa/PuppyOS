@@ -34,17 +34,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
 
 class PuppySettings : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enablePuppyNavigation()
+        val initial = when (intent.getStringExtra(SETTINGS_SECTION)) {
+            SECTION_WALL_DISPLAYS -> Category.WallDisplays
+            else -> null
+        }
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = Blue, surface = Shell, onSurface = Coal)) {
-                SettingsLayout(intent.action == CONTROLS, ::finish, { open(it) },
+                SettingsLayout(
+                    startInControls = intent.action == CONTROLS,
+                    initialCategory = initial,
+                    exit = ::finish,
+                    open = { open(it) },
                     controls = { wide, settings -> Controls(wide, settings) },
-                    puppy = { PuppyPreferences() })
+                    puppy = { PuppyPreferences() },
+                    wallDisplays = { WallDisplayPreferences() }
+                )
             }
         }
     }
@@ -150,7 +165,7 @@ class PuppySettings : ComponentActivity() {
             enabled = prefs.getBoolean("woof", true)
             onPauseOrDispose {}
         }
-        Toggle("Bark sound", enabled) {
+        Toggle("Puppy sounds", enabled, "Bark and happy petting sounds") {
             prefs.edit().putBoolean("woof", it).apply()
             enabled = it
         }
@@ -192,6 +207,211 @@ class PuppySettings : ComponentActivity() {
                     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else enableReminders()
+            }
+        }
+    }
+
+    @Composable
+    private fun WallDisplayPreferences() {
+        val scope = rememberCoroutineScope()
+        var data by remember { mutableStateOf(WallGadgetStore.load(applicationContext)) }
+        var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LifecycleResumeEffect(Unit) {
+            data = WallGadgetStore.load(applicationContext)
+            onPauseOrDispose {}
+        }
+        LaunchedEffect(Unit) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(1000L)
+            }
+        }
+        fun refresh(base: WallGadgetData = data) {
+            data = base.copy(loading = true, error = null)
+            scope.launch {
+                val updated = WallGadgetService.refresh(base)
+                data = updated
+                WallGadgetStore.save(applicationContext, updated)
+            }
+        }
+
+        val (aqiLabel, aqiColorInt) = WallGadgetDefaults.aqiCategory(data.aqi)
+        val aqiColor = Color(aqiColorInt)
+        val cal = remember(nowMs) { Calendar.getInstance().apply { timeInMillis = nowMs } }
+        val clockStr = remember(nowMs, data.use24Hour) {
+            val pattern = if (data.use24Hour) "HH:mm:ss" else "h:mm:ss a"
+            SimpleDateFormat(pattern, Locale.US).format(cal.time)
+        }
+        val dateStr = remember(nowMs) {
+            SimpleDateFormat("EEE, MMM d", Locale.US).format(cal.time).uppercase(Locale.US)
+        }
+        val teal = Color(0xff1f7062)
+
+        // Live preview & refresh card
+        Group {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text(data.city.name, color = Coal, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("$clockStr · $dateStr", color = Graphite, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Surface(
+                        onClick = { refresh() },
+                        enabled = !data.loading,
+                        shape = CircleShape,
+                        color = Color(0xffe4f5f0),
+                        border = BorderStroke(1.dp, teal.copy(alpha = .35f))
+                    ) {
+                        Text(
+                            if (data.loading) "Updating..." else "Refresh",
+                            color = teal,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xff14181e),
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    ) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("AIR QUALITY", color = Color(0xff9aa7b4), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("${data.aqi}", color = aqiColor, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text(aqiLabel, color = aqiColor, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
+                            }
+                            Text(
+                                "PM2.5 ${data.pm25.roundToInt()} · PM10 ${data.pm10.roundToInt()} µg/m³",
+                                color = Color(0xffcfd8e3),
+                                fontSize = 10.5.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xff14181e),
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                    ) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("WEATHER", color = Color(0xff9aa7b4), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${data.tempC}°C", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${WallGadgetDefaults.weatherCondition(data.weatherCode)} · ${data.humidity}%",
+                                color = Color(0xffcfd8e3),
+                                fontSize = 10.5.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0x0f312a23),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        for (day in data.forecast.take(3)) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(day.dayLabel, color = Graphite, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${day.maxTempC}° / ${day.minTempC}°", color = Coal, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    WallGadgetDefaults.weatherCondition(day.weatherCode),
+                                    color = Graphite,
+                                    fontSize = 10.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+                if (data.error != null) {
+                    Text(data.error!!, color = Color(0xffb85124), fontSize = 11.5.sp)
+                }
+            }
+        }
+
+        // Clock format
+        Group {
+            Toggle(
+                name = "24-hour clock",
+                checked = data.use24Hour,
+                detail = if (data.use24Hour) "Showing 24-hour time (e.g. 23:44)" else "Showing 12-hour AM/PM time (e.g. 11:44 PM)"
+            ) { is24 ->
+                val next = data.copy(use24Hour = is24)
+                data = next
+                WallGadgetStore.save(applicationContext, next)
+            }
+        }
+
+        // Location picker
+        Group {
+            Column(Modifier.padding(top = 14.dp, bottom = 6.dp)) {
+                Text(
+                    "Location",
+                    color = Coal,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                )
+                Text(
+                    "Used for live air quality and weather forecast on the living room wall",
+                    color = Graphite,
+                    fontSize = 12.5.sp,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp)
+                )
+                WallGadgetDefaults.presetCities.forEachIndexed { index, city ->
+                    if (index > 0) DividerLine()
+                    val selected = city.name == data.city.name
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.RadioButton) {
+                                val next = data.copy(city = city)
+                                WallGadgetStore.save(applicationContext, next)
+                                refresh(next)
+                            }
+                            .padding(horizontal = 18.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            city.name,
+                            color = if (selected) teal else Coal,
+                            fontSize = 15.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                        if (selected) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xffe4f5f0),
+                                border = BorderStroke(1.dp, teal.copy(alpha = .4f))
+                            ) {
+                                Text(
+                                    "Active",
+                                    color = teal,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

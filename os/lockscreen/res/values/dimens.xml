@@ -1,0 +1,7 @@
+<resources>
+    <dimen name="clock_padding_start">42dp</dimen>
+    <dimen name="small_clock_text_size">108dp</dimen>
+    <dimen name="small_clock_height">144dp</dimen>
+    <dimen name="small_clock_padding_top">30dp</dimen>
+    <dimen name="large_clock_text_size">184dp</dimen>
+</resources>

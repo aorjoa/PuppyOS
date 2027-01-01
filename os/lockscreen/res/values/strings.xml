@@ -1,0 +1,4 @@
+<resources>
+    <string name="clock_12hr_format">hhm</string>
+    <string name="clock_24hr_format">HHm</string>
+</resources>

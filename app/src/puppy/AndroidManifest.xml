@@ -1,8 +1,19 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.software.companion_device_setup" android:required="true"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- os/build.py installs this variant in /product/priv-app. The standalone APK
+         uses WebView and does not request these system-only TV permissions. -->
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_PROFILE_APP_STREAMING" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_SELF_MANAGED" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.CREATE_VIRTUAL_DEVICE"/>
+    <uses-permission android:name="android.permission.ADD_TRUSTED_DISPLAY" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.ADD_ALWAYS_UNLOCKED_DISPLAY" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.ACTIVITY_EMBEDDING" tools:ignore="ProtectedPermissions"/>
     <application>
         <activity android:name=".CallTestActivity" android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
@@ -38,5 +49,13 @@
         </service>
         <service android:name=".CareReminders" android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true"/>
+        <service android:name=".TvCompanionService"
+            tools:targetApi="31"
+            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.companion.CompanionDeviceService"/>
+            </intent-filter>
+        </service>
     </application>
 </manifest>

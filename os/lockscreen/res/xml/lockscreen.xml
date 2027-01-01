@@ -1,0 +1,9 @@
+<overlay>
+    <item target="dimen/clock_padding_start" value="@dimen/clock_padding_start" />
+    <item target="dimen/small_clock_text_size" value="@dimen/small_clock_text_size" />
+    <item target="dimen/small_clock_height" value="@dimen/small_clock_height" />
+    <item target="dimen/small_clock_padding_top" value="@dimen/small_clock_padding_top" />
+    <item target="dimen/large_clock_text_size" value="@dimen/large_clock_text_size" />
+    <item target="string/clock_12hr_format" value="@string/clock_12hr_format" />
+    <item target="string/clock_24hr_format" value="@string/clock_24hr_format" />
+</overlay>

@@ -15,7 +15,7 @@ expect "Virtual device" "$(device emu avd name | head -1 | tr -d '\r')" "PuppyOS
 expect "Boot complete" "$(device shell getprop sys.boot_completed)" 1
 expect "Android 16" "$(device shell getprop ro.build.version.sdk)" 36
 expect "Product model" "$(device shell getprop ro.product.model)" "PuppyOS One"
-expect "System installation" "$(device shell pm path dev.puppyos.home)" "package:/product/app/PuppyOS/PuppyOS.apk"
+expect "System installation" "$(device shell pm path dev.puppyos.home)" "package:/product/priv-app/PuppyOS/PuppyOS.apk"
 for key in back home recent; do
     case "$key" in
         back) icon=bone_back ;;

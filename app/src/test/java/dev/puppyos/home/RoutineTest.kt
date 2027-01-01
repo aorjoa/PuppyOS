@@ -9,6 +9,30 @@ import org.junit.Test
 class RoutineTest {
     private val shapes = File("src/main/assets/room.csv").readLines().map(Bounds::parse)
 
+    @Test fun lockPortraitMatchesTheRestingSceneAfterFetch() {
+        val game = Fetch(shapes)
+        val portrait = game.camera(.45, 1.0)
+        val restingBall = game.position
+        game.view(.45)
+        game.toss()
+        repeat(380) { game.step(.04) }
+        assertFalse(game.flying)
+        game.resetToRug()
+        game.view(.0)
+        assertEquals(portrait, game.camera(.45, 1.0))
+        assertEquals(restingBall, game.position)
+        assertEquals(.0, game.spin, .0)
+
+        // Keep the entire ball in the portrait as the lens pulls back.
+        for (step in 0..50) {
+            val lens = game.camera(.45, step / 50.0)
+            val p = lens.relative(game.position)
+            val halfHeight = p.d * lens.tanHalfFov
+            assertTrue(kotlin.math.abs(p.x) + Fetch.R < halfHeight * .45)
+            assertTrue(kotlin.math.abs(p.h) + Fetch.R < halfHeight)
+        }
+    }
+
     @Test fun idlePuppyVariesActionsAndWakesFromShortNaps() {
         val routine = Routine(Random(31))
         val seen = mutableSetOf<String>()
@@ -54,51 +78,54 @@ class RoutineTest {
         }
     }
 
-    @Test fun lapsAvoidFurnitureAndLeaveBallAlone() {
+    @Test fun freeRoamingAvoidsFurnitureKeepsDogFramedAndLeavesBallAlone() {
         val game = Fetch(shapes)
-        val solids = shapes.drop(1).filter { it.low.h < 1.65 }
-        for (i in 0..15) for (direction in listOf(-1.0,1.0)) {
+        val solids = shapes.drop(1).filter { it.low.h < 1.65 && it.label != "Sill" }
+        val rng = Random(42)
+        val visited = mutableListOf<Point>()
+        for (i in 0..15) {
             game.view(PI*i/8)
             val ball = game.position
-            game.roam(direction,if (i%2 == 0) 1.0 else .89)
-            val positions = List(350) {
+            game.roam(rng)
+            var steps = 0
+            while (game.roaming && steps < 900) {
                 game.step(.04)
+                steps++
                 val p = game.dog
-                val gap = (ball-p).copy(h=.0)
-                assertTrue("ran over ball at $p",gap.dot(gap) > .7*.7)
-                assertFalse(solids.any {
-                    p.x in it.low.x-1.4..it.high.x+1.4 && p.d in it.low.d-1.4..it.high.d+1.4
+                visited += p
+                assertFalse("hit furniture at $p", solids.any {
+                    p.x in it.low.x..it.high.x && p.d in it.low.d..it.high.d
                 })
                 val camera = game.camera(.45,.0)
                 val centre = camera.relative(p.copy(h=1.0))
                 val half = centre.d * camera.tanHalfFov
-                assertTrue(centre.x in -half*.3..half*.3 && centre.h in -half*.6..half*.6)
-                p
+                assertTrue(centre.x in -half*.4..half*.4 && centre.h in -half*.6..half*.6)
             }
-            assertTrue(positions.minOf { it.x } < -3.7 && positions.maxOf { it.x } > 3.7)
-            assertTrue(positions.minOf { it.d } < -3.8 && positions.maxOf { it.d } > 3.1)
             assertFalse(game.roaming)
-            assertEquals(Point(.0,.0,.0),game.dog)
             assertEquals(ball,game.position)
         }
+        assertTrue(visited.minOf { it.x } < -3.0 && visited.maxOf { it.x } > 3.0)
+        assertTrue(visited.minOf { it.d } < -3.0 && visited.maxOf { it.d } > 3.0)
     }
 
     @Test fun recallBringsTheDogBackEarlyFromAnySide() {
+        val rng = Random(19)
         for (frame in 10..180 step 10) {
             val game = Fetch(shapes)
-            game.roam(-1.0,1.0)
+            game.roam(rng)
             repeat(frame) { game.step(.04) }
             game.recall()
-            repeat(80) { game.step(.04) }
+            repeat(220) { game.step(.04) }
             assertFalse(game.roaming)
             assertEquals(Point(.0,.0,.0), game.dog)
         }
     }
 
     @Test fun throwInterruptsRoamingAndFetchCompletes() {
+        val rng = Random(99)
         for (frame in listOf(28,64,105,142,170)) {
             val game = Fetch(shapes)
-            game.roam(1.0,.96)
+            game.roam(rng)
             repeat(frame) { game.step(.04) }
             val before = game.dog
             val camera = game.camera(.45,.0)

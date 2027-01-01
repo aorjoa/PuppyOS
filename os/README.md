@@ -1,17 +1,29 @@
 # PuppyOS System for Android Emulator
 
-Double-click [Open PuppyOS System.command](<../Open PuppyOS System.command>) at the project root. Leave the Terminal window open until the emulator closes. Initial setup takes longer than subsequent cold boots. When setup completes, swipe down in the room to open Control center. The system preview uses port 5584 and keeps its own virtual device under `.work/os/avd/`. Closing the virtual phone preserves your settings.
+Follow the [Mac prerequisites](#rebuild-on-an-apple-silicon-mac), then double-click [Open PuppyOS System.command](<../Open PuppyOS System.command>) at the project root. Keep Terminal open until you close the emulator. First launch builds the image and sets up the device. Later launches preserve your settings.
 
-The built image lives at `.work/os/image/system.img` alongside the kernel, vendor image, boot metadata and SDK notices. Keep the directory together. It targets Android Emulator on Apple silicon. Physical phones require device-specific builds. Use test accounts and data only. This development image uses a userdebug SDK base with a 2025-07-05 patch level, a local emulator signing key and the Android debug signing identity for the APK. It has no Google Play services or OTA updates.
+The preview runs on Apple silicon and uses port `5584`. The virtual device lives in `.work/os/avd/`. Keep `.work/os/image/system.img` with its kernel, vendor image, boot metadata and SDK notices. Physical phones require device-specific builds.
 
-## What changed
+**Use test accounts and data only.** The image uses a local emulator signing key and the Android debug signing identity. Run `./os/check.sh` after boot to see the base image’s Android security patch level.
 
-- The base is the Android 16 default ARM64 SDK image revision 2, built from AOSP. The build reuses its kernel, framework, Android Settings, SystemUI and WebView.
-- [build.py](build.py) checks the downloaded archive and AOSP avbtool against pinned SHA-256 values. It expands the product filesystem into free space in the emulator's dynamic partition layout. It installs the ARM64 APK at `/product/app/PuppyOS/PuppyOS.apk`, adds the boot animation and wallpaper, and sets the product name displayed as PuppyOS One. The script rebuilds the product hash tree and boot metadata, checks the signed product image and updates the emulator's boot parameters. The original SDK image stays separate.
-- [Boot.swift](Boot.swift) draws the wake and idle animation frames. [lock.png](lock.png) is a clean capture from the project's 3D renderer. Android manages the clock, lock security, PIN prompts and notifications.
-- [first-boot.sh](first-boot.sh) verifies the emulator identity and provisions the Home role, swipe lock, compact clock and Puppy controls tile once. It records completion in the virtual device directory. You can switch to Quickstep in Home app settings. Android's tile editor can add or remove Puppy controls.
-- The [system variant](../app/src/puppy/) provides a Settings entry, controls, a Quick Settings service and optional puppy reminders. The ordinary launcher build retains its own behavior and permissions. Android stores device settings. Puppy care and sound preferences stay in the app. The emulator sets rotation back to automatic on launch.
-- Care reminders start disabled. In **Settings → Your puppy**, turning them on requests Android notification permission and schedules a persisted job approximately every six hours. It posts at most one quiet alert when an awake puppy's fullness, energy or joy falls below 35%. Turn reminders off to cancel the job and clear the alert.
+## Android base image
+
+[build.py](build.py) selects the base each time you rebuild. The launch script reuses an existing PuppyOS image until you rebuild it.
+
+| Available SDK image | What the builder uses |
+| --- | --- |
+| `$ANDROID_HOME/system-images/android-36/google_apis_playstore/arm64-v8a/system.img` | The installed Google Play image, preserving its bundled Google apps and services. The builder repacks the product partition as EROFS. |
+| No Google Play image at that path | The [Android 16 AOSP ARM64 image, revision 2](https://dl.google.com/android/repository/sys-img/android/arm64-v8a-36_r02.zip). The builder downloads and verifies the archive on first use and expands the ext4 product partition. |
+
+Both paths leave the SDK image intact. The builder installs the ARM64 APK at `/product/priv-app/PuppyOS/PuppyOS.apk`, adds the [privileged permission allowlist](privapp-permissions-puppyos.xml), overlays, boot animation and wallpaper, and sets the model name to **PuppyOS One**. It rebuilds and verifies the signed product image and updates the boot metadata.
+
+## What the system adds
+
+- [Boot.swift](Boot.swift) draws the boot animation. The [SystemUI overlay](lockscreen/res/xml/lockscreen.xml) adjusts the lock screen clock over [the sleeping portrait](lock.png). Android manages unlocking, PIN prompts and notifications.
+- [first-boot.sh](first-boot.sh) verifies the emulator identity, assigns the Home and Phone roles, sets up the TV’s companion association and configures swipe unlock, a 24-hour clock and the Puppy controls tile. It attempts to grant YouTube notification permission if installed. The script records completion in the virtual device directory, so rebuilding the image alone does not rerun setup.
+- The [system variant](../app/src/puppy/) includes Puppy Settings, Control center, the Quick Settings tile and optional care reminders. The emulator resets auto-rotate at startup. The wall clock format and weather city have separate [wall display settings](../README.md#lights-curtains-and-wall-displays).
+- The [living room TV](../README.md#on-the-living-room-tv) can show a supported Android YouTube app using a virtual display. Without a supported app or the system streaming permission, the launcher uses Android System WebView. The standalone APK uses the web player and requests no privileged TV permissions.
+- **Puppy Settings → Your puppy → Care reminders** requests notification permission and schedules a check about every six hours. It posts at most one quiet alert when an awake puppy’s fullness, energy or joy falls below 35%. Turn reminders off to cancel the job and clear the alert.
 
 ## Three-button navigation
 
@@ -35,24 +47,25 @@ For a full Android Telecom test with the system emulator running, use `adb -s em
 
 ## Rebuild on an Apple silicon Mac
 
-Use an Android SDK with its license accepted, Platform 36.1, Build Tools 36.0.0, platform-tools, and Android Emulator. The tested emulator is 37.3.10. The build uses JDK 21, Python 3.11 or newer, Swift with AppKit, OpenSSL and Homebrew with gettext. If e2fsprogs is missing, the build downloads and unpacks its Homebrew bottle in the project. It does not mount disk images or need administrator access. Allow about 10 GB for a fresh build and temporary files.
+Use an Android SDK with its license accepted, Platform 36.1, Build Tools 36.0.0, platform-tools, and Android Emulator. The tested emulator is 37.3.10. The build uses JDK 21, Python 3.11 or newer, Swift with AppKit, OpenSSL and Homebrew with gettext. The build script fetches missing filesystem tools through Homebrew and unpacks them under `.work/os/`. These include e2fsprogs, erofs-utils, lz4 and xz. You can point `E2FSPROGS` and `EROFS_TOOLS` at existing tool directories. Allow about 10 GB for the build and temporary files, plus room for the virtual device.
 
-Close the system emulator before rebuilding. From the repository root run
+Close the system emulator before rebuilding. Run these commands from the repository root.
 
 ```sh
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
 ./gradlew test lintDebug lintPuppy assembleDebug
 ./os/build.sh
 ./Open\ PuppyOS\ System.command
 ```
 
-The build downloads the [Android SDK image](https://dl.google.com/android/repository/sys-img/android/arm64-v8a-36_r02.zip) and [AOSP avbtool](https://android.googlesource.com/platform/external/avb/+/refs/tags/android-16.0.0_r1/avbtool.py) on its first run. Keep the signing key, virtual device and downloaded SDK files local. Changing the SDK revision requires reviewing the partition offsets, sizes and boot metadata in the builder.
+On first use, the builder downloads [AOSP avbtool](https://android.googlesource.com/platform/external/avb/+/refs/tags/android-16.0.0_r1/avbtool.py). It checks that tool and the optional AOSP archive against pinned SHA-256 values. Keep the signing key, virtual device and SDK files local. Changing the SDK revision may require changes to partition offsets, sizes or boot metadata.
 
 ## Verify a running preview
 
 After boot, run `./os/check.sh` from a second Terminal window. The checks are read-only. The script reports the current Home role and Quick Settings list so you can see any personal changes.
 
-For a hands-on persistence check, change brightness and bark sound in Control center. Close the virtual phone, reopen it with the same command and swipe up to unlock. Reopen Control center and compare both values. To check notifications, turn on Care reminders, allow the Android prompt, then open the notification shade. Turn reminders off to cancel them.
+For a hands-on persistence check, change brightness and **Puppy sounds** in Control center. Close the virtual phone, reopen it with the same command and swipe up to unlock. Reopen Control center and compare both values. To check notifications, turn on Care reminders, allow the Android prompt, then open the notification shade. Turn reminders off to cancel them.
 
 A full platform source build is a separate step requiring a [Linux AOSP build environment](https://source.android.com/docs/setup/start/requirements). This local builder creates a customized emulator image from SDK binaries and the project's compiled software.

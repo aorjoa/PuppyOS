@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.puppyos.lockscreen">
+    <overlay android:targetPackage="com.android.systemui"
+        android:resourcesMap="@xml/lockscreen"
+        android:isStatic="true" android:priority="10" />
+    <application android:hasCode="false" android:label="PuppyOS lockscreen" />
+</manifest>

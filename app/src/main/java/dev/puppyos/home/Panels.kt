@@ -4,6 +4,9 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -20,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
@@ -29,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.Collator
 import kotlin.math.roundToInt
@@ -50,39 +56,177 @@ internal fun Close(dismiss: () -> Unit) {
 fun CarePanel(puppy: Puppy, resting: Boolean, sitting: Boolean, apply: (Care) -> Unit, sound: Boolean,
               onSound: (Boolean) -> Unit, onTrick: (String) -> Unit, dismiss: () -> Unit) {
     val outside = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Box(Modifier.fillMaxSize().clickable(outside, indication = null, onClick = dismiss)
-        .safeDrawingPadding().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
-        Surface(
-            shape = RoundedCornerShape(30.dp), shadowElevation = 6.dp, color = Cream,
-            modifier = Modifier.padding(top = 14.dp).widthIn(max = 430.dp).fillMaxWidth()
+    val glass = Color(0xdcfffaf2)
+    val rim = BorderStroke(1.dp, Color.White.copy(alpha = .78f))
+    val scales = remember { List(4) { Animatable(.74f) } }
+    LaunchedEffect(Unit) {
+        scales.forEachIndexed { index, anim ->
+            launch {
+                delay(index * 36L)
+                anim.animateTo(1f, spring(dampingRatio = .68f, stiffness = Spring.StiffnessMediumLow))
+            }
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().clickable(outside, indication = null, onClick = dismiss)
+            .safeDrawingPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            Modifier.widthIn(max = 390.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp, 10.dp, 12.dp, 18.dp)) {
-                Row(Modifier.padding(start = 12.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (resting) "Napping" else "Puppy care", color = Ink,
-                        fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Close(dismiss)
+            // Top bar: optional "Napping" pill centered/left + floating circular X at upper right.
+            Box(Modifier.fillMaxWidth().height(38.dp)) {
+                if (resting) {
+                    Surface(
+                        shape = CircleShape,
+                        color = glass,
+                        border = rim,
+                        modifier = Modifier.align(Alignment.Center)
+                    ) {
+                        Text(
+                            "Napping",
+                            color = Color(0xff3d568f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Need(Care.Feed, "Fullness", puppy.fullness, Color(0xffb04e23), apply)
-                    Need(Care.Play, "Joy", puppy.joy, Color(0xff277264), apply)
-                    Need(if (resting) Care.Wake else Care.Sleep, "Energy", puppy.energy, Color(0xff435d96), apply)
-                }
-                Row(Modifier.fillMaxWidth().padding(top=10.dp),
-                    verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    for (action in listOf(if (sitting) "Stand" else "Sit", "Run", "Bark")) {
-                        FilledTonalButton(onClick={ onTrick(action) }, enabled=!resting,
-                            modifier=Modifier.weight(1f), contentPadding=PaddingValues(6.dp)) {
-                            Text(action)
+                Surface(
+                    onClick = dismiss,
+                    shape = CircleShape,
+                    color = glass,
+                    border = rim,
+                    modifier = Modifier.align(Alignment.CenterEnd).size(38.dp)
+                        .semantics { contentDescription = "Close" }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.size(13.dp)) {
+                            drawLine(Ink.copy(alpha = .84f), Offset.Zero, Offset(size.width, size.height), 1.9.dp.toPx(), StrokeCap.Round)
+                            drawLine(Ink.copy(alpha = .84f), Offset(size.width, 0f), Offset(0f, size.height), 1.9.dp.toPx(), StrokeCap.Round)
                         }
                     }
-                    Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text("Sound", color=Ink,fontSize=12.sp)
-                        Switch(checked=sound, onCheckedChange=onSound,
-                            modifier=Modifier.semantics { contentDescription="Bark sound" })
+                }
+            }
+
+            // Three large circular primary actions arranged in a gentle upward arc (center elevated).
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.Top
+            ) {
+                CircularNeed(
+                    action = Care.Feed,
+                    label = "Fullness",
+                    value = puppy.fullness,
+                    tint = Color(0xffb85124),
+                    glass = glass,
+                    rim = rim,
+                    apply = apply,
+                    modifier = Modifier.padding(top = 24.dp).graphicsLayer {
+                        val s = scales[0].value; scaleX = s; scaleY = s; alpha = ((s - .74f) / .26f).coerceIn(0f, 1f)
                     }
+                )
+                CircularNeed(
+                    action = Care.Play,
+                    label = "Joy",
+                    value = puppy.joy,
+                    tint = Color(0xff1f7062),
+                    glass = glass,
+                    rim = rim,
+                    apply = apply,
+                    modifier = Modifier.graphicsLayer {
+                        val s = scales[1].value; scaleX = s; scaleY = s; alpha = ((s - .74f) / .26f).coerceIn(0f, 1f)
+                    }
+                )
+                CircularNeed(
+                    action = if (resting) Care.Wake else Care.Sleep,
+                    label = "Energy",
+                    value = puppy.energy,
+                    tint = Color(0xff3d568f),
+                    glass = glass,
+                    rim = rim,
+                    apply = apply,
+                    modifier = Modifier.padding(top = 24.dp).graphicsLayer {
+                        val s = scales[2].value; scaleX = s; scaleY = s; alpha = ((s - .74f) / .26f).coerceIn(0f, 1f)
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // Secondary circular mini-actions (Sit/Stand, Run, Bark, Sound) tucked neatly below the arc.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.graphicsLayer {
+                    val s = scales[3].value; scaleX = s; scaleY = s; alpha = ((s - .74f) / .26f).coerceIn(0f, 1f)
+                }
+            ) {
+                for (action in listOf(if (sitting) "Stand" else "Sit", "Run", "Bark")) {
+                    Surface(
+                        onClick = { onTrick(action) },
+                        enabled = !resting,
+                        shape = CircleShape,
+                        color = if (resting) glass.copy(alpha = .50f) else glass,
+                        border = rim,
+                        modifier = Modifier.size(50.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                action,
+                                color = if (resting) Ink.copy(alpha = .36f) else Ink,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                SoundCircle(sound, glass, rim, onSound)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoundCircle(enabled: Boolean, glass: Color, rim: BorderStroke, onToggle: (Boolean) -> Unit) {
+    val activeTint = Color(0xff1b6b61)
+    Surface(
+        onClick = { onToggle(!enabled) },
+        shape = CircleShape,
+        color = if (enabled) Color(0xe2e8f6f2) else glass,
+        border = if (enabled) BorderStroke(1.dp, activeTint.copy(alpha = .35f)) else rim,
+        modifier = Modifier.size(50.dp).semantics {
+            contentDescription = "Puppy sounds"
+            role = Role.Switch
+            stateDescription = if (enabled) "On" else "Off"
+        }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(19.dp)) {
+                val w = size.width
+                val h = size.height
+                val color = if (enabled) activeTint else Ink.copy(alpha = .48f)
+                val body = Path().apply {
+                    moveTo(w * .14f, h * .38f)
+                    lineTo(w * .34f, h * .38f)
+                    lineTo(w * .56f, h * .20f)
+                    lineTo(w * .56f, h * .80f)
+                    lineTo(w * .34f, h * .62f)
+                    lineTo(w * .14f, h * .62f)
+                    close()
+                }
+                drawPath(body, color)
+                val stroke = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round)
+                if (enabled) {
+                    drawArc(color, -42f, 84f, false, Offset(w * .48f, h * .28f), Size(w * .26f, h * .44f), style = stroke)
+                    drawArc(color, -48f, 96f, false, Offset(w * .52f, h * .15f), Size(w * .40f, h * .70f), style = stroke)
+                } else {
+                    drawLine(color, Offset(w * .68f, h * .34f), Offset(w * .90f, h * .66f), 1.6.dp.toPx(), StrokeCap.Round)
+                    drawLine(color, Offset(w * .90f, h * .34f), Offset(w * .68f, h * .66f), 1.6.dp.toPx(), StrokeCap.Round)
                 }
             }
         }
@@ -90,52 +234,80 @@ fun CarePanel(puppy: Puppy, resting: Boolean, sitting: Boolean, apply: (Care) ->
 }
 
 @Composable
-private fun RowScope.Need(action: Care, label: String, value: Float, tint: Color, apply: (Care) -> Unit) {
-    Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp)).background(tint.copy(alpha = .09f))
-        .clickable(role = Role.Button) { apply(action) }.padding(vertical = 15.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(38.dp)) {
-            val w = size.width
-            val pale = Color.White
-            when (action) {
-                Care.Feed -> {
-                    for (i in 0..3) drawCircle(tint.copy(alpha=.76f), w*.105f,
-                        Offset(w*(.26f+.16f*i),w*(if (i in 1..2) .34f else .42f)))
-                    drawRoundRect(tint, Offset(.09f*w,.48f*w), Size(.82f*w,.34f*w), CornerRadius(w*.11f))
-                    drawRoundRect(pale, Offset(.35f*w,.622f*w), Size(.30f*w,.055f*w), CornerRadius(.04f*w))
+private fun CircularNeed(
+    action: Care,
+    label: String,
+    value: Float,
+    tint: Color,
+    glass: Color,
+    rim: BorderStroke,
+    apply: (Care) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pct = (100 * value).roundToInt()
+    Surface(
+        onClick = { apply(action) },
+        shape = CircleShape,
+        color = glass,
+        border = rim,
+        modifier = modifier.size(94.dp).semantics(mergeDescendants = true) {
+            contentDescription = "${action.name}, $label $pct percent"
+        }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            // Radial progress ring hugging the inner circumference of the circle.
+            Canvas(Modifier.fillMaxSize().padding(4.5.dp)) {
+                val ringWidth = 3.5.dp.toPx()
+                val inset = ringWidth / 2f
+                val arcSize = Size(size.width - ringWidth, size.height - ringWidth)
+                val topLeft = Offset(inset, inset)
+                val stroke = Stroke(ringWidth, cap = StrokeCap.Round)
+                drawArc(tint.copy(alpha = .15f), 0f, 360f, false, topLeft, arcSize, style = stroke)
+                val sweep = 360f * value.coerceIn(0f, 1f)
+                if (sweep > 1f) {
+                    drawArc(tint, -90f, sweep, false, topLeft, arcSize, style = stroke)
                 }
-                Care.Play -> {
-                    drawCircle(tint, .425f*w)
-                    for (dx in listOf(-.43f,.57f)) {
-                        drawArc(pale,if(dx<0) -45f else 135f,90f,false,
-                            Offset(dx*w,.07f*w), Size(w*.86f,w*.86f),style=Stroke(w*.06f))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Canvas(Modifier.size(25.dp)) {
+                    val w = size.width
+                    val pale = Color.White
+                    when (action) {
+                        Care.Feed -> {
+                            for (i in 0..3) drawCircle(tint.copy(alpha = .76f), w * .105f,
+                                Offset(w * (.26f + .16f * i), w * (if (i in 1..2) .34f else .42f)))
+                            drawRoundRect(tint, Offset(.09f * w, .48f * w), Size(.82f * w, .34f * w), CornerRadius(w * .11f))
+                            drawRoundRect(pale, Offset(.35f * w, .622f * w), Size(.30f * w, .055f * w), CornerRadius(.04f * w))
+                        }
+                        Care.Play -> {
+                            drawCircle(tint, .425f * w)
+                            for (dx in listOf(-.43f, .57f)) {
+                                drawArc(pale, if (dx < 0) -45f else 135f, 90f, false,
+                                    Offset(dx * w, .07f * w), Size(w * .86f, w * .86f), style = Stroke(w * .075f))
+                            }
+                        }
+                        Care.Wake -> {
+                            drawCircle(tint, .26f * w)
+                            for (i in 0..7) {
+                                val a = i * Math.PI / 4
+                                val dir = Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat())
+                                drawLine(tint, center + dir * (.36f * w), center + dir * (.45f * w), .075f * w, StrokeCap.Round)
+                            }
+                        }
+                        Care.Sleep -> {
+                            val outer = Path().apply { addOval(Rect(center, w * .415f)) }
+                            val inner = Path().apply { addOval(Rect(Offset(.675f * w, .318f * w), w * .356f)) }
+                            drawPath(Path.combine(PathOperation.Difference, outer, inner), tint)
+                            drawCircle(tint, .065f * w, Offset(.67f * w, .28f * w))
+                        }
+                        else -> Unit
                     }
                 }
-                Care.Wake -> {
-                    drawCircle(tint,.26f*w)
-                    for (i in 0..7) {
-                        val a = i*Math.PI/4
-                        val dir = Offset(kotlin.math.cos(a).toFloat(),kotlin.math.sin(a).toFloat())
-                        drawLine(tint,center+dir*(.36f*w),center+dir*(.45f*w), .068f*w, StrokeCap.Round)
-                    }
-                }
-                Care.Sleep -> {
-                    val outer = Path().apply { addOval(Rect(center, w*.415f)) }
-                    val inner = Path().apply { addOval(Rect(Offset(.675f*w,.318f*w), w*.356f)) }
-                    drawPath(Path.combine(PathOperation.Difference, outer, inner), tint)
-                    drawCircle(tint,.061f*w,Offset(.67f*w,.28f*w))
-                }
-                else -> Unit
+                Spacer(Modifier.height(3.dp))
+                Text(action.name, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+                Text("$pct%", color = Ink.copy(alpha = .66f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(action.name, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth(.74f).height(5.dp).clip(CircleShape).background(tint.copy(alpha=.17f))) {
-            Box(Modifier.fillMaxWidth(value).fillMaxHeight().background(tint))
-        }
-        Spacer(Modifier.height(5.dp))
-        Text("$label ${(100*value).roundToInt()}%", color = Ink.copy(alpha=.78f), fontSize = 11.sp)
     }
 }
 

@@ -135,6 +135,7 @@ bones = {
     'Hips':((0,.47,.63),None),
     'Chest':((0,-.1,.62),'Hips'),
     'Head':((0,-.56,1.23),'Chest'),
+    'Jowls':((0,-.91,1.49),'Head'),
     'Tail':((0,.815,1.00),'Hips'),
     'Lid.L':((.172,-1.015,1.562),'Head'),
     'Lid.R':((-.172,-1.015,1.562),'Head'),
@@ -146,13 +147,22 @@ bones = {
 for side in (-1,1):
     suffix='.L' if side==1 else '.R'
     bones['Closed'+suffix]=((side*.172,-.994,1.56),'Head')
+    bones['Cheek'+suffix]=((side*.124,-1.065,1.411),'Head')
 legs={}
 for side in (-1,1):
     for front in (True,False):
         suffix=('Front' if front else 'Rear')+('.L' if side==1 else '.R')
         legs[side,front]=suffix
         bones['Upper'+suffix]=((.244*side, -.393 if front else .53,.773),'Hips')
-        bones['Paw'+suffix]=((.244*side, -.443 if front else .66,.34),'Upper'+suffix)
+        if front:
+            bones['Paw'+suffix]=((.244*side, -.443,.34),'Upper'+suffix)
+        else:
+            # Separate hock/metatarsus ('ShinRear') from the foot ('PawRear') so the
+            # lower hind leg lays naturally horizontal along the rug when sitting.
+            bones['Shin'+suffix]=((.254*side, .695,.39),'Upper'+suffix)
+            bones['Paw'+suffix]=((.250*side, .685,.115),'Shin'+suffix)
+    suffix='.L' if side==1 else '.R'
+    bones['ToeFur'+suffix]=((side*.244,-.504,.068),'PawFront'+suffix)
 arm=bpy.data.armatures.new('Companion silhouette')
 rig=bpy.data.objects.new('Puppy',arm)
 scene.collection.objects.link(rig)
@@ -168,20 +178,60 @@ bpy.ops.object.mode_set(mode='OBJECT')
 def bind(obj,bone,step=1):
     if bone=='Body':
         hip,chest,head=[obj.vertex_groups.new(name=n) for n in ('Hips','Chest','Head')]
-        limbs={key:(obj.vertex_groups.new(name='Upper'+suffix),
-                     obj.vertex_groups.new(name='Paw'+suffix)) for key,suffix in legs.items()}
+        limbs={}
+        for key,suffix in legs.items():
+            upper=obj.vertex_groups.new(name='Upper'+suffix)
+            shin=obj.vertex_groups.new(name='Shin'+suffix) if not key[1] else None
+            paw=obj.vertex_groups.new(name='Paw'+suffix)
+            limbs[key]=(upper,shin,paw)
         for v in obj.data.vertices:
             x,y,z=v.co
-            upper,paw=limbs[1 if x>0 else -1,y<0]
+            upper,shin,paw=limbs[1 if x>0 else -1,y<0]
             leg=smooth(.83,.38,z)*smooth(.06,.24,abs(y))*smooth(.01,.14,abs(x))
             leg+=(1-leg)*smooth(.42,.31,z)
-            toe=smooth(.47,.21,z)
+            if shin is not None:
+                # Let the belly follow the pelvis as the knee swings forward.
+                leg*=smooth(.07,.515,y)
             w=smooth(.54,-.18,y)
             # Blend along the diagonal of the neck as the head folds inward.
             neck=smooth(.12,1.14,.73*(z-.68)-.699*y)*smooth(.21,-.47,y)
-            for g,wt in ((hip,(1-w)*(1-neck)*(1-leg)),(chest,w*(1-neck)*(1-leg)),
-                         (head,neck*(1-leg)),(upper,leg*(1-toe)),(paw,leg*toe)):
+            weights=[(hip,(1-w)*(1-neck)*(1-leg)),(chest,w*(1-neck)*(1-leg)),(head,neck*(1-leg))]
+            if shin is None:
+                toe=smooth(.47,.21,z)
+                weights.extend([(upper,leg*(1-toe)),(paw,leg*toe)])
+            else:
+                # Blend along the sloping calf, then around the back of the
+                # heel. Keep the toes with the pad as the hock rolls down.
+                lower=smooth(.59,.11,z-.10*(y-.62))
+                foot=smooth(.31,.015,z+.60*(y-.68))*smooth(.27,.22,z)
+                weights.extend([(upper,leg*(1-lower)),(shin,leg*lower*(1-foot)),(paw,leg*lower*foot)])
+            for g,wt in weights:
                 if wt>.001:g.add([v.index],wt,'REPLACE')
+    elif bone=='Jowls':
+        # The loose fur below the eye settles with the cheek. Leave the brow,
+        # bridge of the nose and the back of the skull on the head joint.
+        head,lower=[obj.vertex_groups.new(name=n) for n in ('Head','Jowls')]
+        vertices=obj.data.vertices
+        for i in range(0,len(vertices),step):
+            x,y,z=vertices[i].co
+            w=smooth(.07,.16,abs(x))*smooth(-.75,-.98,y)*smooth(1.57,1.48,z)*smooth(1.22,1.39,z)
+            indices=list(range(i,i+step))
+            if w<1:head.add(indices,1-w,'REPLACE')
+            if w>0:lower.add(indices,w,'REPLACE')
+    elif bone.startswith('Cheek'):
+        # Keep the inner edge joined to the nose leather. The outer pad and
+        # its whiskers roll out over the paw, with each strand following its root.
+        head,pad=[obj.vertex_groups.new(name=n) for n in ('Head',bone)]
+        vertices=obj.data.vertices
+        sign=1 if bone.endswith('.L') else -1
+        for i in range(0,len(vertices),step):
+            x,y,z=vertices[i].co
+            w=smooth(.028,.159,sign*x)
+            if sign<0:
+                w=max(w,.72*smooth(1.413,1.340,z)*smooth(-1.04,-1.138,y))
+            indices=list(range(i,i+step))
+            if w<1:head.add(indices,1-w,'REPLACE')
+            if w>0:pad.add(indices,w,'REPLACE')
     elif bone=='Chin':
         # Follow the lip at the tip, with a stationary hinge under the cheeks.
         # Weight a whole lock by its root so the hairs never shear when barking.
@@ -471,7 +521,7 @@ head=sculpt('Round head',[
     ((-.165,-.80,1.684),(.229,.215,.196)),
     ((.165,-.80,1.684),(.229,.215,.196))
 ],.02)
-groom(head,'Head','Head',6900,.119)
+groom(head,'Jowls','Head',6900,.119)
 
 lip=surface('Lower lip',(.014,.007,.009),.51)
 mouth=surface('Inner mouth',(.034,.004,.009),.76)
@@ -505,7 +555,7 @@ for s in (-1,1):
     for v in tooth.data.vertices:
         v.co.x=s*.098+(v.co.x-s*.098)*smooth(1.293,1.332,v.co.z)**.5
     cheek=oval('Whisker pad',(s*.124,-1.065,1.411),(.182,.12,.113),rot=(0,s*.21,0),n=40)
-    groom(cheek,'Head','Muzzle',11500,.105)
+    groom(cheek,'Cheek'+('.L' if s>0 else '.R'),'Muzzle',11500,.105)
 
 tongue=oval('Tongue',(0,-1.149,1.252),(.092,.107,.032),tongue_mat,'Tongue',n=50)
 for v in tongue.data.vertices:
@@ -601,6 +651,62 @@ for side in (-1,1):
         v.co.y+=.021*t*t+.032*t*side
         v.co.z+=.016*t*t+.004*t*side
 
+def resting_fur():
+    """Fine hairs that fan out below the lids and over the supporting toes."""
+    rng=random.Random(31)
+    rand=rng.uniform
+    def lock(root,tip,normal,color):
+        i=len(pts)
+        cross=(tip-root).cross(normal).normalized()*rand(.0007,.0017)
+        mid=root.lerp(tip,.53)+normal*.006
+        pts.extend((root-cross,root+cross,mid+cross*.68,mid-cross*.68,tip))
+        faces.extend(((i,i+1,i+2),(i,i+2,i+3),(i+3,i+2,i+4)))
+        normals.extend([normal]*5)
+        c=color*rand(.72,1.12)
+        colors.extend((c*.85,c*.85,c,c,c*1.07))
+    def finish(label,bone):
+        coat=geometry(label,pts,faces,hair)
+        coat.data.normals_split_custom_set_from_vertices(normals)
+        paint(coat.data,colors)
+        bind(coat,bone)
+    for side,suffix in [(-1,'.R'),(1,'.L')]:
+        pts,faces,normals,colors=[],[],[],[]
+        for j in (-1,0,1):
+            center=Vector((side*.244+j*.062,-.512-.012*(1-abs(j)),.072))
+            toe=oval('Resting toe',center,(.055,.144,.103),n=24)
+            for v in toe.data.vertices:
+                if v.co.z<center.z:
+                    v.co.z=center.z+(v.co.z-center.z)*.50
+            toe.data.update()
+            toe.data.materials.append(hair)
+            paint(toe.data,[white*(.24+.35*smooth(-.435,-.64,v.co.y))*(1-.29*abs(v.normal.x)) for v in toe.data.vertices])
+            bind(toe,'ToeFur'+suffix)
+            for _ in range(1050):
+                angle=rand(-m.pi,m.pi)
+                t=rand(.16,1.54)
+                dx,dy=m.sin(angle),-m.cos(angle)
+                root=center+Vector((.055*dx*m.sin(t),.143*dy*m.sin(t),.107*m.cos(t)))
+                normal=Vector((dx*.76*m.sin(t),dy*.52*m.sin(t),m.cos(t))).normalized()
+                tip=root+Vector((dx*rand(.003,.009),dy*rand(.008,.02),-rand(.018,.056)))
+                tip.z=max(.024,tip.z)
+                lock(root,tip,normal,white*(.26+.57*smooth(-.47,-.65,root.y))*(1-.22*abs(dx)))
+        finish('Resting toe fur','ToeFur'+suffix)
+        pts,faces,normals,colors=[],[],[],[]
+        for _ in range(1550):
+            u=rand(-.81,1.32)
+            v=rand(0,1)
+            x=.172+u*.104
+            z=1.547-.052*v*(1-u*u)+.02*u*u
+            y=-1.038+.038*u+.022*u*u-.019*v
+            root=Vector((side*x,y,z))
+            tip=root+Vector((side*rand(.015,.05),rand(-.012,.004),-rand(.012,.038)))
+            normal=Vector((side*(.4+.43*u),-1,.23)).normalized()
+            col=umber.lerp(buff,smooth(.01,.79,v)).lerp(white,.18*v*v)
+            col=col.lerp(buff,.74*smooth(.42,.82,u))
+            lock(root,tip,normal,col)
+        finish('Lower lid fur','Closed'+suffix)
+resting_fur()
+
 sleep_cycles=((0,.19,.83),(.19,.405,1),(.405,.58,.79),(.58,.802,1.11),(.802,1,.93))
 
 def curl_pose(bone,p,t=1):
@@ -637,8 +743,8 @@ def curl_pose(bone,p,t=1):
     def room(x,d,h):
         return Matrix.Rotation(-1.03,3,'Z')@Vector((x,d,h))
     rump=room(.398,.213,.228)
-    rib=room(-.198,.38,.207+.025*breath)
-    nape=room(-.482,-.134,.108+.0006*breath)
+    rib=room(-.198,.38,.220+.025*breath)
+    nape=room(-.463,-.130,.108+.0006*breath)
     def offset(parent,anchor,angle):
         return Matrix.Rotation(-angle,3,'Z')@(anchor-parent)
     if name=='Hips':
@@ -657,54 +763,90 @@ def curl_pose(bone,p,t=1):
         local.x/=1.09+.026*breath
         local.z/=.902
         local-=Vector((0,-.46,.61))
-        bone.rotation_euler=(.232*dip-.082*(1-turn),-.129*(1-turn)-.15*dip-.031*snuggle,
-                             -.754*(1-turn)+.74*turn+.916*dip+.052*snuggle)
+        # Match the lock screen sleeping pose: face angled gently down-right (~5 o'clock)
+        # resting peacefully over both front paws so both closed eyes and the round nose show cleanly.
+        bone.rotation_euler=(.220*dip-.082*(1-turn),-.129*(1-turn)-.15*dip-.031*snuggle,
+                             -.754*(1-turn)+.74*turn+.879*dip+.052*snuggle)
         bone.scale.z=1+.109*dip
         bone.location=(local.x*bend,local.y*bend,local.z*dip)
     elif name=='Tail':
         wrap=smooth(.43,.921,t)
-        origin=room(.374,-.042,.067)
+        # Sweep the plush white plume in a gentle crescent along the lower-right rug edge.
+        origin=room(.389,-.108,.067)
         bone.location=(offset(rump,origin,hip_angle)-Vector((0,.345,.37)))*wrap
-        bone.rotation_euler=(0,1.707*wrap,(1.38+.022*flick)*wrap)
-        bone.scale=(1-.368*wrap,1+.314*wrap,1+.202*wrap)
+        bone.rotation_euler=(0,1.708*wrap,(1.713+.022*flick)*wrap)
+        bone.scale=(1-.35*wrap,1+.113*wrap,1+.114*wrap)
     elif name.startswith('Upper'):
         front='Front' in name
         lead=(side==1)==front
         phase=2*m.tau*min(1,t/.62)+(0 if lead else m.pi)
         if front:
-            shoulder=room(-.468+side*.144,.105-side*.082,.424)
+            # Tuck both front paws cleanly side-by-side so just the round paws peek out
+            # beneath the left ear and lower chin (matching the lock screen pose).
+            if side < 0:
+                shoulder=room(-.574,-.143,.349)
+                rot_x,rot_z=-.90*fold,2.44*bend
+            else:
+                shoulder=room(-.336,-.222,.358)
+                rot_x,rot_z=-.88*fold,2.48*bend
             delta=offset(rump,shoulder,hip_angle)-Vector((side*.244,-.863,.143))
             bone.location=delta*bend
-            bone.rotation_euler=(-.74*fold,0,(2.71+.12*side)*bend)
+            bone.rotation_euler=(rot_x,0,rot_z)
         else:
-            bone.location=(-.033*side*fold,(-.096+.062*side)*fold,.029*fold)
+            # Let the inner hind paw (.L) peek softly out beside the curled tail in the hollow.
+            thigh=(.221,.192,.029) if side>0 else (.033,-.158,.029)
+            bone.location=Vector(thigh)*fold
             bone.rotation_euler=(-.385*fold,-.27*side*fold,.15*side*fold)
-            bone.scale=(1+.12*fold,1+.11*fold,1-.37*fold)
+            bone.scale=(1+.12*fold,1+.11*fold,1-(.252 if side>0 else .37)*fold)
         bone.location.y+=.133*m.cos(phase)*m.sin(turn*m.pi)
         bone.location.z+=.115*max(0,m.sin(phase))*m.sin(turn*m.pi)
     elif name.startswith('PawFront'):
-        bone.rotation_euler=(.74*fold,0,.51*fold)
-        bone.scale.z=1-.51*fold
-        bone.location=(.038*fold,-.011*fold,.049*fold+.057*fold*(1-fold))
-    elif name.startswith('PawRear'):
-        bone.location=(-.009*side*fold,-.071*fold,.201*fold**2+.077*fold*(1-fold))
+        # Plant both front paws flat and side-by-side under the cheek/chin with gentle toe splay.
+        unbend=Matrix.Rotation(0.943*fold,3,"X")
+        bone.rotation_euler=(unbend @ Matrix.Rotation((.12+.03*side)*fold,3,"Z")).to_euler()
+        bone.scale=(1+.09*fold,1-.07*fold,1-.42*fold)
+        bone.location=(.015*side*fold,-.024*fold,.095*fold+.057*fold*(1-fold))
+    elif name.startswith('ShinRear'):
+        x,y,z=(-.138,-.117,.326) if side>0 else (.009,-.071,.201)
+        bone.location=(x*fold,y*fold,z*fold**2+.077*fold*(1-fold))
         # Align the paw pad with the rug even when the knee bends outward.
         knee=Euler((-.385*fold,-.27*side*fold,.15*side*fold)).to_matrix()
-        stretch=Matrix.Diagonal((1+.12*fold,1+.11*fold,1-.37*fold))
+        stretch=Matrix.Diagonal((1+.12*fold,1+.11*fold,1-(.252 if side>0 else .37)*fold))
         normal=(stretch @ knee.transposed() @ Vector((0,0,1))).normalized()
         align=Vector((0,0,1)).rotation_difference(normal).to_matrix()
-        bone.rotation_euler=(align @ Matrix.Rotation(.46*side*fold,3,'Z')).to_euler()
+        turn_in=Matrix.Rotation((.87 if side>0 else -.46)*fold,3,'Z')
+        tuck=Matrix.Rotation(-.78*fold if side>0 else 0,3,'X')
+        bone.rotation_euler=(align @ turn_in @ tuck).to_euler()
+    elif name=='PawRear.L':
+        bone.rotation_euler.x=.78*fold
     elif name.startswith('Ear'):
-        # Let the ears drape along the cheeks, tips following the head
-        # into the hollow between the neck and the forelegs.
+        # Let the outer ear drape broadly beside the left cheek above the front paw
+        # while the inner ear nestles gently between the cheek and body.
         tuck=smooth(.485,.906,t)
-        bone.rotation_euler=((.333+.068*twitch)*tuck,.134*side*tuck,.22*side*tuck)
-        bone.location=(-side*.016*tuck,-.052*tuck,-(.166+.047*side)*dip)
-        bone.scale=(1+.086*tuck,1-.087*tuck,1+.091*tuck)
+        bone.rotation_euler=((.29+.068*twitch)*tuck,.09*side*tuck,.23*side*tuck)
+        bone.location=(side*.043*tuck,-.101*tuck,-(.154+.051*side)*dip)
+        bone.scale=(1+.075*tuck,1+.1*tuck,1+.055*tuck)
+    elif name.startswith('ToeFur'):
+        bone.scale=(max(.001,smooth(.48,.86,t)),)*3
+    elif name=='Jowls':
+        press=smooth(.71,.94,t)
+        bone.location=Vector((-.011,-.029,-.013))*press
+        bone.scale.x=1+.045*press
+    elif name.startswith('Cheek'):
+        # Spread the soft muzzle against the supporting paw as the chin settles.
+        press=smooth(.71,.94,t)
+        if side<0:
+            bone.location=Vector((-.018,-.028,.056))*press
+            bone.rotation_euler=(.016*press,.186*press,-.21*press)
+            bone.scale=(1+.126*press,1-.171*press,1-.171*press)
+        else:
+            bone.location=Vector((-.017,-.024,-.027))*press
+            bone.scale=(1+.10*press,1+.14*press,1+.115*press)
     elif name.startswith('Closed'):
-        bone.scale=(max(.001,eyes),)*3
+        bone.location=(.014*side*eyes,.006*eyes,.037*eyes)
+        bone.scale=tuple(max(.001,v*eyes) for v in (1.19,.87,.92))
     elif name.startswith('Lid'):
-        bone.location.y=.063*eyes
+        bone.location.y=.116*eyes
         bone.scale=(1,1-.39*eyes,1-.965*eyes)
     elif name=='Jaw':
         bone.location=(0,.014*fold,.044*fold)
@@ -727,12 +869,11 @@ def sit_pose(t, breath, wag, pitch, tilt, yaw):
     """Plant the front feet and tuck the hind legs as the pelvis drops."""
     fold=smooth(.08,.93,t)
     brace=smooth(0,.74,t)
-    tuck=smooth(.04,.79,t)
     bounce=m.sin(m.pi*fold)
-    # Define the joint targets in armature space. The legs are parented to
-    # the hips, so compensate for the pelvis pitch even at intermediate frames.
+    # Use rigid transforms throughout the chain. Scaling a parent along one
+    # axis would shear the rotated hock and tip the pad off the rug.
     targets={}
-    def joint(name,end,rotation,weight):
+    def joint(name,end,rotation,weight=1):
         origin,parent=bones[name]
         position=Vector(origin).lerp(Vector(end),weight)
         basis=Euler(rotation).to_matrix()
@@ -745,8 +886,9 @@ def sit_pose(t, breath, wag, pitch, tilt, yaw):
             origin=Vector(origin)-Vector(bones[parent][0])
         bone.location=position-Vector(origin)
         bone.rotation_euler=basis.to_euler()
+        bone.scale=(1,1,1)
 
-    joint('Hips',(0,.31,.226),(-.43*fold,0,0),fold)
+    joint('Hips',(0,.31,.246),(-.43*fold,0,0),fold)
     joint('Chest',(0,-.068,.667+.014*breath),(-.56*fold,0,0),brace)
     joint('Head',(0,-.304,1.307+.013*breath),
           (-pitch-.061*fold+.095*bounce,tilt+.054*fold,yaw-.095*fold),brace)
@@ -754,11 +896,28 @@ def sit_pose(t, breath, wag, pitch, tilt, yaw):
           (-.83*fold+wag*.16,-.87*fold-wag*.86,.34*fold+wag*.47),fold)
     for side,suffix in [(-1,'.R'),(1,'.L')]:
         joint('UpperFront'+suffix,(side*.238,-.285,.763),(-.235*brace,0,0),brace)
-        joint('PawFront'+suffix,bones['PawFront'+suffix][0],(0,0,0),1)
-        joint('UpperRear'+suffix,(side*.313,.402,.371),
-              (-1.11*fold,-.14*side*fold,.09*side*fold),fold)
-        joint('PawRear'+suffix,(side*.349,.051,.34+.074*bounce),
-              (0,0,.18*side*tuck),tuck)
+        joint('PawFront'+suffix,bones['PawFront'+suffix][0],(0,0,0))
+
+        # Step one rear paw at a time, leaving the last four frames to settle.
+        start=0 if side<0 else 10/24
+        step=smooth(start,start+10/24,t)
+        lift=m.sin(m.pi*step)
+        swing=.5*(fold+step)
+        joint('UpperRear'+suffix,(side*.346,.431,.514),
+              (-.55*swing,.045*side*swing,.08*side*swing),swing)
+
+        # Work back from the flat pad to keep the metatarsus at rest length.
+        # Roll the coat a little less than the joint to round the heel.
+        shin,paw='ShinRear'+suffix,'PawRear'+suffix
+        ankle=Vector(bones[paw][0])
+        foot=ankle.lerp(Vector((side*.409,.142,ankle.z)),step)
+        foot.z+=.054*lift
+        foot.x+=side*.036*lift
+        turn=.21*side*step
+        bend=Euler((-1.145*swing,0,turn)).to_matrix()
+        hock=foot+bend@(Vector(bones[shin][0])-ankle)
+        joint(shin,hock,(-.98*swing,0,turn))
+        joint(paw,foot,(0,0,turn))
 
 
 def motion(name,seconds):
@@ -861,7 +1020,7 @@ def motion(name,seconds):
             bone.rotation_euler=(0,0,0)
             bone.scale=(1,1,1)
             bone.location=(0,0,0)
-            if bone.name.startswith('Closed'):
+            if bone.name.startswith(('Closed','ToeFur')):
                 bone.scale=(.001,)*3
             elif name=='Bow' and bone.name.startswith(('UpperFront','PawFront')):
                 if bone.name.startswith('Upper'):
@@ -873,7 +1032,7 @@ def motion(name,seconds):
                     bone.scale.z=1-.53*fold
                     bone.location.y=-.161*fold
                     bone.location.z=-.249*fold
-            elif name=='Run' and bone.name.startswith(('Upper','Paw')):
+            elif name=='Run' and bone.name.startswith(('Upper','PawFront','ShinRear')):
                 # Diagonal pairs in phase. Feet plant for half the cycle.
                 front='Front' in bone.name
                 left=bone.name.endswith('.L')
@@ -932,7 +1091,9 @@ woven_rug()
 import sys
 sys.path.insert(0,str(ROOT))
 from room import lounge
+from hand import build_petting_hand
 room_material=lounge(ROOT,geometry,surface,textured,paint)
+pet_hand, hand_preview_mats = build_petting_hand(scene)
 rig.scale=(1.075,)*3
 scene.frame_end=433
 scene.frame_set(1)
@@ -942,12 +1103,38 @@ bpy.context.view_layer.objects.active=rig
 bpy.ops.file.pack_all()
 bpy.context.view_layer.update()
 tree.links.new(strand.outputs['Color'],coat_shader.inputs['Base Color'])
+# Push all 14 Puppy actions as NLA strips for multi-armature glTF export, then clean up for Puppy.blend.
+nla_tracks = []
+for act in bpy.data.actions:
+    tr = rig.animation_data.nla_tracks.new()
+    tr.name = act.name
+    tr.strips.new(act.name, 1, act)
+    nla_tracks.append(tr)
 bpy.ops.export_scene.gltf(export_vertex_color='ACTIVE',filepath=str(ROOT.parent/'app/src/main/assets/puppy.glb'),
-    export_format='GLB',export_animations=True, export_animation_mode='ACTIONS',
+    export_format='GLB',export_animations=True, export_animation_mode='NLA_TRACKS',
+    export_anim_single_armature=False,
     export_force_sampling=True,export_skins=True,export_cameras=False,
     export_lights=False,export_yup=True, export_image_format='AUTO')
+for tr in nla_tracks:
+    rig.animation_data.nla_tracks.remove(tr)
 
 tree.links.new(mix.outputs[0],coat_shader.inputs['Base Color'])
+for h_mat, h_tex, h_bsdf in hand_preview_mats:
+    h_tree = h_mat.node_tree
+    h_vc = h_tree.nodes.new('ShaderNodeVertexColor')
+    h_vc.layer_name = 'Coat'
+    h_mix = h_tree.nodes.new('ShaderNodeMixRGB')
+    h_mix.blend_type = 'MULTIPLY'
+    h_mix.inputs[0].default_value = 1.0
+    h_tree.links.new(h_tex.outputs['Color'], h_mix.inputs[1])
+    h_tree.links.new(h_vc.outputs['Color'], h_mix.inputs[2])
+    h_tree.links.new(h_mix.outputs[0], h_bsdf.inputs['Base Color'])
+# Keep the petting hand out of the default portrait preview in Puppy.blend.
+pet_hand.hide_viewport = True
+pet_hand.hide_render = True
+for child in pet_hand.children:
+    child.hide_viewport = True
+    child.hide_render = True
 # An editable portrait camera and lighting setup for preview in Blender.
 # Android positions its own orbit camera and lights around this same origin.
 bpy.ops.object.camera_add(location=(-5.015,-3.012,2.75))
@@ -976,10 +1163,11 @@ fill.name="Linen bounce"
 fill.rotation_euler=(Vector((0,0,1))-fill.location).to_track_quat("-Z","Y").to_euler()
 fill.data.energy=175
 fill.data.size=5
-nodes=room_material.node_tree.nodes
-col=nodes.new('ShaderNodeVertexColor')
-col.layer_name='Coat'
-room_material.node_tree.links.new(col.outputs['Color'],next(n for n in nodes if n.type=='BACKGROUND').inputs['Color'])
+for rm in room_material:
+    nodes=rm.node_tree.nodes
+    col=nodes.new('ShaderNodeVertexColor')
+    col.layer_name='Coat'
+    rm.node_tree.links.new(col.outputs['Color'],next(n for n in nodes if n.type=='BACKGROUND').inputs['Color'])
 bpy.ops.object.select_all(action='DESELECT')
 rig.select_set(True)
 bpy.context.view_layer.objects.active=rig

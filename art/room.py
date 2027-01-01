@@ -95,12 +95,13 @@ def lounge(root, geometry, surface, textured, paint):
     box(-3.3,8.1,.44,5.4,.2,1.07,cream,0)
     box(-3.3,8.1,8.1,5.4,.2,1.8,cream,0)
     box(0,7.94,.13,16,.12,.43,trim)
-    group='Garden window'
+    group='Window frame'
     for x in [-6,-4.2,-2.4,-.6]:
         box(x,7.97,4.08,.136,.28,6.38,trim)
     for z in [.98,5.39,7.19]:
         box(-3.3,7.98,z,5.62,.28,.14,trim)
     box(-3.3,7.77,.96,5.98,.78,.16,trim,.035,collider='Sill')
+    group='Garden window'
     box(-3.3,14,4,24,.1,22,(3.6,4.05,4.65),0)
     # Branches and individual leaf clusters beyond the casement.
     garden=random.Random(172)
@@ -120,20 +121,29 @@ def lounge(root, geometry, surface, textured, paint):
                 g=garden.uniform(.29,1.31)
                 part([p+u,p+u*.2+v,p-u*.5+v*.8,p-u,p-u*.5-v*.8,p+u*.2-v],
                      [(0,1,2,3,4,5)],(.63*g,g,.235*g))
-    group='Folded linen'
-    rod((-7.45,7.39,7.64),(.74,7.39,7.64),.044,walnut)
-    for mid in [-6.08,-.52]:
+    group='Curtain rod'
+    rod((-7.45,7.31,7.64),(.74,7.31,7.64),.044,walnut)
+    for bx in (-7.28, .57):
+        rod((bx,7.31,7.64),(bx,7.99,7.64),.028,walnut)
+    anchored = {}
+    for cname, anchor_x, direction in [('Curtain left', -7.00, 1.0), ('Curtain right', .40, -1.0)]:
+        group=cname
+        anchored[cname]=Vector((anchor_x, 7.26, 0.0))
         vs,fs=[],[]
         for j in range(31):
             f=j/30
             for i in range(97):
                 t=i/96
                 a=t*tau*7+.29*sin(f*6+t*13)
-                vs.append(Vector((mid+(t-.5)*(1.85-.42*f)+.058*sin(f*8+t*11),
-                          7.36+.135*cos(a)+.036*sin(2*a+.7*f)+.036*cos(18*t+f*4),
-                          .014+.03*sin(a+2)+f*7.58)))
+                span=1.94-.10*f
+                px=anchor_x + direction*(t*span + .042*sin(f*8+t*11)*t)
+                py=7.26+.115*cos(a)+.030*sin(2*a+.7*f)+.028*cos(18*t+f*4)
+                pz=.014+.03*sin(a+2)+f*7.58
+                vs.append(Vector((px, py, pz)))
                 n=len(vs)-1
-                if j and i: fs.append((n-98,n-97,n,n-1))
+                if j and i:
+                    face=(n-98,n-97,n,n-1)
+                    fs.append(face if direction > 0 else face[::-1])
         part(vs,fs,(1.18,1.03,.81))
 
     sofa_center=3.91
@@ -219,7 +229,34 @@ def lounge(root, geometry, surface, textured, paint):
     spindle(-1.94,5.93,1.405,[(.01,0),(.15,0),(.215,.32),(.212,.34),(.176,.34),(.15,.05),(.01,.05)],trim)
     rod((-1.57,6.22,9),(-1.57,6.22,5.76),.019,ink)
     spindle(-1.57,6.22,5.13,[(.89,0),(.902,.046),(.82,.235),(.57,.51),(.16,.64),(.075,.76),(.001,.76)],(.688,.327,.091))
+    group='Pendant bulb'
     spindle(-1.57,6.22,5.04,[(.001,0),(.177,.085),(.876,.095)],(3,2.3,1.41))
+    # Central flush-mount mid-century ceiling light above the lounge.
+    group='Ceiling light'
+    spindle(0,0,8.85,[(.94,0),(.98,.04),(.98,.15),(.001,.15)],oak)
+    group='Ceiling bulb'
+    spindle(0,0,8.76,[(.001,0),(.48,.02),(.84,.085),(.91,.12),(.001,.12)],(2.6,2.35,1.95))
+    # 3-gang smart wall switch mounted on the cream wall between bookcase and sideboard.
+    sw_d, sw_z = -4.65, 3.62
+    solid('Switch', -7.92, sw_d, sw_z, .16, 1.30, .92)
+    group='Wall switch'
+    box(-7.985, sw_d, sw_z, .035, 1.24, .88, walnut, .025)
+    box(-7.948, sw_d, sw_z, .072, 1.18, .82, trim, .024)
+    box(-7.916, sw_d, sw_z, .024, 1.02, .64, ink, .010)
+    for pname, lname, dy in [
+        ('Switch paddle ceiling', 'Switch led ceiling', -.33),
+        ('Switch paddle pendant', 'Switch led pendant', 0.0),
+        ('Switch paddle curtain', 'Switch led curtain', .33),
+    ]:
+        pd = sw_d + dy
+        anchor = Vector((-7.91, pd, sw_z))
+        group = pname
+        anchored[pname] = anchor
+        box(-7.895, pd, sw_z, .055, .28, .58, (.95,.88,.76), .014)
+        box(-7.866, pd, sw_z - .14, .010, .12, .014, walnut, .002)
+        group = lname
+        anchored[lname] = anchor
+        box(-7.865, pd, sw_z + .19, .014, .16, .036, (2.2, 2.2, 2.2), .004)
     # The sofa looks toward -d, so the viewer's right points along -x.
     group='Library'
     library_center=-3.29
@@ -276,6 +313,15 @@ def lounge(root, geometry, surface, textured, paint):
     box(cx,-7.296,3.166,5.557,.057,3.145,(.006,.007,.009),.017)
     box(cx,-7.253,1.619,.366,.061,.061,charcoal)
     box(cx-.124,-7.218,1.62,.022,.013,.019,(.86,.127,.023),0)
+
+    # Three smart wall displays mounted in a clean row above the TV:
+    # Left (+x): Air Quality (AQI), Center: Digital LED Clock, Right (-x): Weather Forecast.
+    group='Wall displays'
+    wd_z = 6.18
+    solid('WallDisplay', cx, -7.925, wd_z, 4.66, .16, 1.18)
+    for dx, w in [(1.74, 1.18), (0.0, 2.10), (-1.74, 1.18)]:
+        box(cx + dx, -7.925, wd_z, w, .15, 1.18, (.018, .021, .026), .068)
+        box(cx + dx, -7.860, wd_z, w - .09, .028, 1.09, (.007, .009, .012), .038)
 
     # A dark glass surface catches a soft, oblique reflection of the window.
     group='TV glass'
@@ -381,15 +427,42 @@ def lounge(root, geometry, surface, textured, paint):
         allfaces.extend(tuple(i+n for i in f) for f in faces)
     tree=BVHTree.FromPolygons(allverts,allfaces)
     rays=[Vector((cos(i*2.4)*sqrt(1-((i+.5)/24)**2),sin(i*2.4)*sqrt(1-((i+.5)/24)**2),(i+.5)/24)) for i in range(24)]
-    mat=surface('Afternoon bounce',(1,1,1))
-    nt=mat.node_tree
-    bg=nt.nodes.new('ShaderNodeBackground')
-    nt.links.new(bg.outputs[0],next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL').inputs[0])
+    def unlit_material(mat_name):
+        m = surface(mat_name, (1, 1, 1))
+        nt = m.node_tree
+        bg = nt.nodes.new('ShaderNodeBackground')
+        nt.links.new(bg.outputs[0], next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0])
+        return m
+
+    mat = unlit_material('Afternoon bounce')
+    special_mats = {
+        'Curtain fabric': unlit_material('Curtain fabric'),
+        'Garden sky': unlit_material('Garden sky'),
+        'TV glass mat': unlit_material('TV glass mat'),
+        'Pendant bulb mat': unlit_material('Pendant bulb mat'),
+        'Ceiling bulb mat': unlit_material('Ceiling bulb mat'),
+        'Switch led ceiling mat': unlit_material('Switch led ceiling mat'),
+        'Switch led pendant mat': unlit_material('Switch led pendant mat'),
+        'Switch led curtain mat': unlit_material('Switch led curtain mat'),
+    }
+    group_material = {
+        'Curtain left': special_mats['Curtain fabric'],
+        'Curtain right': special_mats['Curtain fabric'],
+        'Garden window': special_mats['Garden sky'],
+        'TV glass': special_mats['TV glass mat'],
+        'Pendant bulb': special_mats['Pendant bulb mat'],
+        'Ceiling bulb': special_mats['Ceiling bulb mat'],
+        'Switch led ceiling': special_mats['Switch led ceiling mat'],
+        'Switch led pendant': special_mats['Switch led pendant mat'],
+        'Switch led curtain': special_mats['Switch led curtain mat'],
+    }
     for name,(vs,fs,cs) in groups.items():
-        obj=geometry(name,vs,fs,mat)
+        anchor = anchored.get(name)
+        local_vs = [v - anchor for v in vs] if anchor is not None else vs
+        obj=geometry(name,local_vs,fs,group_material.get(name, mat))
         colors=[]
         for vert,c in zip(obj.data.vertices,cs):
-            p=vert.co
+            p=vert.co + anchor if anchor is not None else vert.co
             n=vert.normal
             if name=='TV glass':
                 colors.append(glass(p))
@@ -408,18 +481,45 @@ def lounge(root, geometry, surface, textured, paint):
             direct=max(0,facing)+.38*max(0,n.z)
             ambient=(1-.86*occ/24)**1.65
             exposure=(.64+.18*n.z+.76*direct+1.33/(1+delta.length_squared*.15))
-            if name=='Folded linen':exposure*=1.27
-            if name=='Garden window':exposure*=.61
+            if name in ('Curtain left', 'Curtain right'):exposure*=1.27
+            if name in ('Garden window', 'Window frame'):exposure*=.61
             if name=='Rubber trees' and p.z>1.1:exposure*=1.43
             colors.append(tuple(min(1.0,v*exposure*ambient) for v in c))
         paint(obj.data,colors)
+        if anchor is not None:
+            obj.location = rotate @ anchor
         obj.rotation_euler.z=-1.03
         obj.visible_shadow=False
         obj.visible_diffuse=False
         obj.visible_glossy=False
     floor_map(geometry,textured,shapes)
     ball_and_shadow(geometry,surface,rotate)
-    return mat
+    # Self-illuminated alpha-blended material prototype for true 3D depth-tested floor ripples.
+    ripple_mat = bpy.data.materials.new('Floor ripple mat')
+    ripple_mat.use_nodes = True
+    ripple_mat.surface_render_method = 'BLENDED'
+    r_nt = ripple_mat.node_tree
+    r_bsdf = next(n for n in r_nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    r_bsdf.inputs['Base Color'].default_value = (0, 0, 0, 1)
+    r_bsdf.inputs['Roughness'].default_value = 1.0
+    r_bsdf.inputs['Metallic'].default_value = 0.0
+    r_bsdf.inputs['Emission Strength'].default_value = 1.0
+    r_tex = r_nt.nodes.new('ShaderNodeTexImage')
+    r_tex.image = bpy.data.images['Feather']
+    r_nt.links.new(r_tex.outputs['Color'], r_bsdf.inputs['Base Color'])
+    r_nt.links.new(r_tex.outputs['Alpha'], r_bsdf.inputs['Alpha'])
+    r_nt.links.new(r_tex.outputs['Color'], r_bsdf.inputs['Emission Color'])
+    proto = geometry(
+        'WalkRippleProto',
+        [(-.01, -.01, -2.0), (.01, -.01, -2.0), (.01, .01, -2.0), (-.01, .01, -2.0)],
+        [(0, 1, 2, 3)],
+        ripple_mat,
+        [(0, 0), (1, 0), (1, 1), (0, 1)]
+    )
+    proto.visible_shadow = False
+    proto.visible_diffuse = False
+    proto.visible_glossy = False
+    return [mat] + list(special_mats.values())
 
 def floor_map(geometry,textured,shapes):
     size=2048

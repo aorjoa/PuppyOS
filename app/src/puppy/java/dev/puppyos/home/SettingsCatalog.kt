@@ -21,8 +21,10 @@ internal enum class Category(
     Apps("Apps", "Recent apps, default apps", Symbol.Apps, Color(0xffe33759), Color(0xffffd6dc)),
     Notifications("Notifications", "Notification history, conversations", Symbol.Bell, Color(0xffbf450f), Color(0xffffd6c2)),
     Battery("Battery", "Power usage and battery saver", Symbol.Battery, Color(0xff1d7b46), Color(0xffc9e6d3)),
-    Puppy("Your puppy", "Bark sound, greetings, care reminders", Symbol.Paw, Chestnut, Color(0xfff8dac0),
-        "dog pet unlock greeting food play nap"),
+    Puppy("Your puppy", "Puppy sounds, greetings, care reminders", Symbol.Paw, Chestnut, Color(0xfff8dac0),
+        "dog pet bark sound happy unlock greeting food play nap"),
+    WallDisplays("Wall displays", "Air quality, clock format, weather location", Symbol.Sun, Color(0xff1f7062), Color(0xffcdeee6),
+        "aqi pm2.5 air quality clock 12h 24h weather forecast city location กรุงเทพ อากาศ นาฬิกา พยากรณ์"),
     Controls("Control center", "Brightness, volume, auto-rotate", Symbol.Controls, Color(0xff116c8e), Color(0xffcceef8),
         "adaptive rotation bark sound quick settings"),
     Developer("Developer Mode", "Test incoming calls", Symbol.Code, Color(0xff4556b6), Periwinkle,
@@ -127,7 +129,7 @@ internal fun Category.links(status: DeviceStatus): List<Destination> = when (thi
         Destination(Symbol.Info, "Android version", Settings.ACTION_DEVICE_INFO_SETTINGS, Build.VERSION.RELEASE),
         Destination(Symbol.Shield, "Android security update", Settings.ACTION_DEVICE_INFO_SETTINGS, Build.VERSION.SECURITY_PATCH)
     )
-    Category.All, Category.Puppy, Category.Controls, Category.Developer -> emptyList()
+    Category.All, Category.Puppy, Category.WallDisplays, Category.Controls, Category.Developer -> emptyList()
 }
 
 private fun String.searchable() = lowercase().filter { it.isLetterOrDigit() }

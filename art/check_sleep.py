@@ -1,5 +1,6 @@
 """Validate the curl and breathing loop in the generated Blender scene."""
 import bpy
+from mathutils.bvhtree import BVHTree
 
 scene = bpy.context.scene
 rig = bpy.data.objects["Puppy"]
@@ -20,6 +21,32 @@ def bottom(name):
     obj = bpy.data.objects[name].evaluated_get(bpy.context.evaluated_depsgraph_get())
     matrix = obj.matrix_world
     return min((matrix @ vertex.co).z for vertex in obj.data.vertices)
+
+
+# Test each forepaw separately. A planted hind foot can hide a floating
+# front paw when checking the minimum height of the whole body.
+body = bpy.data.objects["Standing dog"]
+toes = [[v.index for v in body.data.vertices
+         if v.co.x * side > 0 and v.co.y < -.22 and v.co.z < .15]
+        for side in (-1, 1)]
+
+
+def check_forepaws(frame):
+    obj = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    for indices in toes:
+        low = min((obj.matrix_world @ obj.data.vertices[i].co).z for i in indices)
+        assert -.015 < low < .015, (frame, "forepaw", low)
+
+
+def check_cheeks(frame):
+    # The two pads stay attached to the face. The lower one rests on the paw.
+    graph = bpy.context.evaluated_depsgraph_get()
+    head = BVHTree.FromObject(bpy.data.objects["Round head"], graph)
+    for name in ("Whisker pad", "Whisker pad.001"):
+        pad = BVHTree.FromObject(bpy.data.objects[name], graph)
+        assert pad.overlap(head), (frame, name, "detached")
+        if name == "Whisker pad":
+            assert pad.overlap(BVHTree.FromObject(body, graph)), (frame, name, "floating")
 
 
 settle = bpy.data.actions["Settle"]
@@ -54,6 +81,8 @@ for frame in range(start, end + 1, 2):
     # The chin stays planted as the rib cage expands.
     assert abs(bones["Head"].translation.z - rest["Head"].translation.z) < .002
     if (frame - start) % 12 == 0:
+        check_forepaws(frame)
+        check_cheeks(frame)
         for name in ("Standing dog", "Beard", "Plumed curl"):
             low = bottom(name)
             assert -.025 < low < .035, (frame, name, low)

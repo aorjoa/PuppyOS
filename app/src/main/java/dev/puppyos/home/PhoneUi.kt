@@ -55,11 +55,12 @@ private fun PuppyCard(showDog: Boolean = true, content: @Composable ColumnScope.
 }
 
 @Composable
-internal fun BoxScope.CallPanel(line: PhoneLine, inRoom: Boolean = false, showKeypad: Boolean = false) {
+internal fun BoxScope.CallPanel(line: PhoneLine, scene: PuppyScene? = null, showKeypad: Boolean = false) {
     if (line.ringing) {
-        key(line.call) { IncomingScreen(line.caller, line.status, inRoom, line::respond) }
+        key(line.call) { IncomingScreen(line.caller, line.status, scene, line::respond) }
         return
     }
+    val inRoom = scene != null
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var keypad by remember(line.call,showKeypad) { mutableStateOf(showKeypad) }

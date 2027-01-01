@@ -33,7 +33,7 @@ import androidx.core.view.WindowCompat
 import kotlin.math.roundToInt
 
 @Composable
-internal fun IncomingScreen(caller: String, status: String, inRoom: Boolean, respond: (Boolean) -> Unit) {
+internal fun IncomingScreen(caller: String, status: String, scene: PuppyScene?, respond: (Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight && maxWidth >= 620.dp
         val window = LocalActivity.current?.window
@@ -53,7 +53,7 @@ internal fun IncomingScreen(caller: String, status: String, inRoom: Boolean, res
                 window.isNavigationBarContrastEnforced = contrast
             }
         }
-        if (!inRoom) {
+        if (scene == null) {
             Image(painterResource(R.drawable.puppy_start), null, Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop)
         }
@@ -64,7 +64,9 @@ internal fun IncomingScreen(caller: String, status: String, inRoom: Boolean, res
             0f to Color(0xce0e1420), .17f to Color(0xa0161922), .4f to Color(0x11131920),
             .56f to Color(0x14131920), .77f to Color(0xb914151f), 1f to Color(0xed0d101a)
         )
-        Box(Modifier.fillMaxSize().background(shade).safeDrawingPadding(),
+        Box(Modifier.fillMaxSize().background(shade))
+        if (scene != null) RingingPhone(scene)
+        Box(Modifier.fillMaxSize().safeDrawingPadding(),
             contentAlignment = if (wide) AbsoluteAlignment.CenterLeft else Alignment.Center) {
             Column(Modifier.fillMaxWidth(if (wide) .47f else 1f)
                 .widthIn(max = 476.dp).fillMaxHeight().verticalScroll(rememberScrollState())

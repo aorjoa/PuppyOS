@@ -13,6 +13,9 @@
     </queries>
     <application android:usesCleartextTraffic="false" android:allowBackup="false" android:icon="@drawable/puppy_icon"
         android:label="PuppyOS" android:theme="@style/Theme.PuppyOS">
+        <activity android:name=".TvActivity" android:exported="false" android:process=":tv"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:noHistory="true" android:excludeFromRecents="true" android:theme="@style/Theme.PuppyOS.TV"/>
         <activity android:name=".PhoneActivity" android:label="Puppy phone"
             android:exported="true" android:taskAffinity="dev.puppyos.phone" android:launchMode="singleTask">
             <intent-filter>
@@ -40,6 +43,7 @@
             </intent-filter>
         </service>
         <activity android:name=".HomeActivity" android:exported="true" android:directBootAware="true"
+            android:theme="@style/Theme.PuppyOS.Home"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:excludeFromRecents="true" android:launchMode="singleTask"
             android:stateNotNeeded="true">
@@ -52,7 +56,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <intent-filter android:label="Watch in PuppyOS">
+            <intent-filter android:label="Watch on PuppyOS TV">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>

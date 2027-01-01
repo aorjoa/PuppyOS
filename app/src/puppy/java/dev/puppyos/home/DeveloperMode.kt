@@ -126,8 +126,8 @@ class CallTestActivity : ComponentActivity() {
             }
             BackHandler { complete(if (answered) "Answered" else "Canceled") }
             Box(Modifier.fillMaxSize().background(Coal)) {
-                if (room) {
-                    val scene = remember { PuppyScene(this@CallTestActivity) }
+                val scene = remember { if (room) PuppyScene(this@CallTestActivity) else null }
+                if (scene != null) {
                     AndroidView(factory = { scene }, modifier = Modifier.fillMaxSize(),
                         update = { it.ringing = !answered })
                     LifecycleResumeEffect(scene) {
@@ -137,7 +137,7 @@ class CallTestActivity : ComponentActivity() {
                     if (!scene.ready) PuppyStill()
                 } else if (answered) PuppyStill()
                 if (answered) ConnectedTest { complete("Answered and ended") }
-                else IncomingScreen(TEST_NUMBER, "Incoming call · Test", room) { accept ->
+                else IncomingScreen(TEST_NUMBER, "Incoming call · Test", scene) { accept ->
                     stopTone()
                     if (accept) answered = true else complete("Declined")
                 }
