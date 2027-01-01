@@ -1,4 +1,5 @@
 <overlay>
+    <item target="layout/clock_default_small" value="@layout/clock_default_small" />
     <item target="dimen/clock_padding_start" value="@dimen/clock_padding_start" />
     <item target="dimen/small_clock_text_size" value="@dimen/small_clock_text_size" />
     <item target="dimen/small_clock_height" value="@dimen/small_clock_height" />
@@ -6,4 +7,11 @@
     <item target="dimen/large_clock_text_size" value="@dimen/large_clock_text_size" />
     <item target="string/clock_12hr_format" value="@string/clock_12hr_format" />
     <item target="string/clock_24hr_format" value="@string/clock_24hr_format" />
+    <item target="layout/date_plus_extras" value="@layout/date_plus_extras" />
+    <item target="string/smartspace_icu_date_pattern" value="@string/smartspace_icu_date_pattern" />
+    <!-- Preserve the SystemUI view IDs used to bind Smartspace and its actions. -->
+    <item target="id/date_smartspace_view" value="@id/date_smartspace_view" />
+    <item target="id/date" value="@id/date" />
+    <item target="id/alarm_text_view" value="@id/alarm_text_view" />
+    <item target="id/dnd_icon" value="@id/dnd_icon" />
 </overlay>

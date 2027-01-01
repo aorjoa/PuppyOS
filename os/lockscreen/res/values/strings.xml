@@ -1,4 +1,6 @@
 <resources>
     <string name="clock_12hr_format">hhm</string>
     <string name="clock_24hr_format">HHm</string>
+    <string name="smartspace_icu_date_pattern" translatable="false">yEEEMMMd</string>
+    <string name="lock_date_format">EEE, MMM d, yyyy</string>
 </resources>

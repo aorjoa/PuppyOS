@@ -1,5 +1,7 @@
 <resources>
-    <dimen name="clock_padding_start">42dp</dimen>
+    <!-- The clock draws from the start edge. Center its 572px tabular time
+         on the 900px portrait display at 350dpi: (900 - 572) / 2 = 164px. -->
+    <dimen name="clock_padding_start">75dp</dimen>
     <dimen name="small_clock_text_size">108dp</dimen>
     <dimen name="small_clock_height">144dp</dimen>
     <dimen name="small_clock_padding_top">30dp</dimen>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the SystemUI single-line clock and use tabular digits so each
+     HH:mm value occupies the same width at the configured start inset. -->
+<com.android.systemui.shared.clocks.AnimatableClockView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="start"
+    android:gravity="start"
+    android:fontFamily="@*android:string/config_bodyFontFamilyMedium"
+    android:fontFeatureSettings="tnum"
+    android:textSize="@dimen/small_clock_text_size"
+    android:singleLine="true"
+    android:ellipsize="none"
+    android:elegantTextHeight="false"
+    chargeAnimationDelay="350"
+    dozeWeight="200"
+    lockScreenWeight="400" />
